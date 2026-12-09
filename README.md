@@ -18,7 +18,7 @@ We sincerely thank the IEEE EMBS Internship Program, our mentors, and coordinato
 
 ### Frontend
 
-https://inventra-nanmathi.vercel.app
+https://biosysflow.vercel.app
 
 ### Backend API
 
@@ -158,11 +158,11 @@ https://inventra-api-n1ae.onrender.com/docs
 # 📁 Project Structure
 
 ```text
-inventra/
+biosysflow/
 │
-├── inventra_frontend/
+├── biosysflow_frontend/
 │
-├── inventra_backend/
+├── biosysflow_backend/
 │   ├── alembic/
 │   ├── app/
 │   │   ├── api/
@@ -191,13 +191,13 @@ inventra/
 ```bash
 git clone https://github.com/Nanmathi28/BioSysFlow.git
 
-cd inventra
+cd BioSysFlow
 ```
 
 ## Backend Setup
 
 ```bash
-cd inventra_backend
+cd biosysflow_backend
 
 python -m venv venv
 
@@ -231,7 +231,7 @@ http://127.0.0.1:8000/docs
 ## Frontend Setup
 
 ```bash
-cd inventra_frontend
+cd biosysflow_frontend
 
 npm install
 
@@ -248,10 +248,10 @@ http://localhost:5173
 
 ## Database Configuration
 
-Create a `.env` file inside `inventra_backend`.
+Create a `.env` file inside `biosysflow_backend`.
 
 ```env
-DATABASE_URL=postgresql://username:password@localhost:5432/inventra_db
+DATABASE_URL=postgresql://username:password@localhost:5432/biosysflow_db
 
 SECRET_KEY=your_secret_key
 

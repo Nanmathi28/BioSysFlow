@@ -41,8 +41,8 @@ const stats = [
 ];
 
 const testimonials = [
-  { name: 'Dr. Sunita Rao', title: 'Chief Pharmacist, Apollo Mumbai', text: 'Inventra cut our medicine waste by 38% in the first quarter. The AI forecasting is remarkably accurate for monsoon season demand spikes.', rating: 5 },
-  { name: 'Rahul Verma', title: 'Operations Head, MedStore Chain', text: 'Managing 6 branches was a nightmare. Inventra unified everything — now we can see cross-branch stock health in one dashboard.', rating: 5 },
+  { name: 'Dr. Sunita Rao', title: 'Chief Pharmacist, Apollo Mumbai', text: 'BioSysFlow cut our medicine waste by 38% in the first quarter. The AI forecasting is remarkably accurate for monsoon season demand spikes.', rating: 5 },
+  { name: 'Rahul Verma', title: 'Operations Head, MedStore Chain', text: 'Managing 6 branches was a nightmare. BioSysFlow unified everything — now we can see cross-branch stock health in one dashboard.', rating: 5 },
   { name: 'Dr. Aisha Khan', title: 'Pharmacy Manager, Lilavati Hospital', text: 'The expiry tracking alone saved us ₹2.4L in the first month. The alert system is incredibly proactive.', rating: 5 },
 ];
 
@@ -72,9 +72,9 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center shadow-lg shadow-blue-500/30">
-              <span className="text-white text-sm font-bold">Ix</span>
+              <span className="text-white text-sm font-bold">BF</span>
             </div>
-            <span className="text-lg font-bold tracking-tight">Inventra</span>
+            <span className="text-lg font-bold tracking-tight">BioSysFlow</span>
             <span className="hidden sm:block text-[10px] text-gray-400 border border-gray-200 dark:border-gray-700 px-2 py-0.5 rounded-full font-medium">BETA</span>
           </div>
           <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-gray-500 dark:text-gray-400">
@@ -115,7 +115,7 @@ export default function Landing() {
           </motion.h1>
 
           <motion.p {...fadeUp(0.2)} className="text-xl text-gray-500 dark:text-gray-400 max-w-2xl mx-auto mb-10 leading-relaxed">
-            Inventra uses AI to predict demand, automate restocking, track expiries, and give every pharmacist a complete command center — from a single dashboard.
+            BioSysFlow uses AI to predict demand, automate restocking, track expiries, and give every pharmacist a complete command center — from a single dashboard.
           </motion.p>
 
           <motion.div {...fadeUp(0.3)} className="flex flex-wrap justify-center gap-4 mb-16">
@@ -214,13 +214,13 @@ export default function Landing() {
         <div className="max-w-6xl mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
             <motion.div {...fadeUp()}>
-              <p className="text-sm font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-widest mb-4">About Inventra</p>
+              <p className="text-sm font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-widest mb-4">About BioSysFlow</p>
               <h2 className="text-4xl font-bold text-gray-900 dark:text-white mb-6 leading-tight">Built for the modern healthcare supply chain</h2>
               <p className="text-gray-500 dark:text-gray-400 leading-relaxed mb-6">
-                Inventra was built as a research-grade AI platform to solve one of healthcare's most persistent challenges: pharmacy inventory mismanagement. Medicine stockouts and wastage cost the Indian healthcare system billions annually.
+                BioSysFlow was built as a research-grade AI platform to solve one of healthcare's most persistent challenges: pharmacy inventory mismanagement. Medicine stockouts and wastage cost the Indian healthcare system billions annually.
               </p>
               <p className="text-gray-500 dark:text-gray-400 leading-relaxed mb-8">
-                By combining predictive ML models, real-time monitoring, and intuitive dashboards, Inventra gives pharmacy teams the intelligence they need to keep medicines available — and cut waste to near zero.
+                By combining predictive ML models, real-time monitoring, and intuitive dashboards, BioSysFlow gives pharmacy teams the intelligence they need to keep medicines available — and cut waste to near zero.
               </p>
               <div className="grid grid-cols-2 gap-4">
                 {[
@@ -283,9 +283,9 @@ export default function Landing() {
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center">
-              <span className="text-white text-[10px] font-bold">Ix</span>
+              <span className="text-white text-[10px] font-bold">BF</span>
             </div>
-            <span className="font-bold text-gray-800 dark:text-white">Inventra</span>
+            <span className="font-bold text-gray-800 dark:text-white">BioSysFlow</span>
             <span className="text-gray-400 text-xs">— Predictive Inventory Intelligence Platform</span>
           </div>
           <p className="text-xs text-gray-400">Internship Program 2026</p>

@@ -94,9 +94,9 @@ export default function Register() {
         <div className="relative z-10">
           <div className="flex items-center gap-3 mb-12">
             <div className="w-10 h-10 rounded-2xl bg-white/10 backdrop-blur flex items-center justify-center shadow-lg">
-              <span className="text-white font-bold text-sm">Ix</span>
+              <span className="text-white font-bold text-sm">BF</span>
             </div>
-            <span className="text-white text-xl font-bold">Inventra</span>
+            <span className="text-white text-xl font-bold">BioSysFlow</span>
           </div>
           <h2 className="text-4xl font-bold text-white leading-tight mb-4">Get started with pharmacy intelligence</h2>
           <p className="text-blue-200 text-base leading-relaxed max-w-sm">
@@ -126,12 +126,12 @@ export default function Register() {
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
           <div className="flex lg:hidden items-center gap-2 mb-8">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center">
-              <span className="text-white text-xs font-bold">Ix</span>
+              <span className="text-white text-xs font-bold">BF</span>
             </div>
-            <span className="font-bold text-gray-900 dark:text-white">Inventra</span>
+            <span className="font-bold text-gray-900 dark:text-white">BioSysFlow</span>
           </div>
 
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Create your Inventra account</h1>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Create your BioSysFlow account</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-8">Secure registration for patient portal access.</p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -213,7 +213,7 @@ export default function Register() {
           </div>
 
           <div className="mt-8 p-4 bg-gray-50 dark:bg-gray-800/60 rounded-2xl border border-gray-100 dark:border-gray-700 text-sm text-gray-500 dark:text-gray-400">
-            By creating an account, you agree to Inventra’s terms of service and privacy policy.
+            By creating an account, you agree to BioSysFlow’s terms of service and privacy policy.
           </div>
         </motion.div>
       </div>

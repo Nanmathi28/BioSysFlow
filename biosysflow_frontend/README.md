@@ -1,6 +1,6 @@
-# Inventra Frontend
+# BioSysFlow Frontend
 
-The Inventra Frontend is a React-based user interface for the Smart Pharmacy Inventory Management System.
+The BioSysFlow Frontend is a React-based user interface for the Smart Pharmacy Inventory Management System.
 
 It provides a responsive and user-friendly dashboard for managing medicines, inventory, suppliers, and pharmacy operations.
 
@@ -133,5 +133,5 @@ npm run preview
 
 ## Developed For
 
-Inventra – Smart Pharmacy Inventory Management System
+BioSysFlow – AI-Powered Predictive Pharmacy Inventory Management System
 

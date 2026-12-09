@@ -26,8 +26,8 @@ logger = logging.getLogger(__name__)
 # logger.info("Database tables created/verified")
 
 app = FastAPI(
-    title="Inventra API",
-    description="Inventory Management System API",
+    title="BioSysFlow API",
+    description="AI-Powered Predictive Pharmacy Inventory Management System API",
     version="1.0.0"
 )
 
@@ -71,7 +71,7 @@ app.include_router(prescription.router)
 def root():
     logger.info("Root endpoint accessed")
     return {
-        "message": "Welcome to Inventra API",
+        "message": "Welcome to BioSysFlow API",
         "version": "1.0.0",
         "docs": "/docs"
     }

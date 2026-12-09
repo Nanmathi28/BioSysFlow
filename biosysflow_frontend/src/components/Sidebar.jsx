@@ -48,9 +48,9 @@ export default function Sidebar({ open, onClose }) {
           <div>
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center shadow-lg shadow-blue-500/25">
-                <span className="text-white text-sm font-bold">Ix</span>
+                <span className="text-white text-sm font-bold">BF</span>
               </div>
-              <span className="text-lg font-bold text-gray-800 dark:text-white tracking-tight">Inventra</span>
+              <span className="text-lg font-bold text-gray-800 dark:text-white tracking-tight">BioSysFlow</span>
             </div>
             <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5 pl-[42px]">Predictive Inventory Intelligence</p>
           </div>

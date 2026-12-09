@@ -21,7 +21,7 @@ function getBotReply(q) {
 
 export default function Assistant() {
   const [messages, setMessages] = useState([
-    { id: 0, role: 'ai', text: `Hello! I'm **Inventra AI**, your intelligent pharmacy inventory assistant.\n\nI can help you with demand forecasting, stock analysis, expiry monitoring, and reorder recommendations. What would you like to know?`, time: 'Now' }
+    { id: 0, role: 'ai', text: `Hello! I'm **BioSysFlow AI**, your intelligent pharmacy inventory assistant.\n\nI can help you with demand forecasting, stock analysis, expiry monitoring, and reorder recommendations. What would you like to know?`, time: 'Now' }
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -76,7 +76,7 @@ export default function Assistant() {
                   {msg.role === 'ai' ? <Bot size={15} className="text-white" /> : <User size={15} className="text-white" />}
                 </div>
                 <div className={`max-w-[78%] rounded-2xl px-4 py-3 ${msg.role === 'ai' ? 'bg-gray-50 dark:bg-gray-700/60 text-gray-800 dark:text-gray-100 rounded-tl-sm' : 'bg-blue-600 text-white rounded-tr-sm'}`}>
-                  {msg.role === 'ai' && <p className="text-[10px] font-semibold text-blue-500 dark:text-blue-400 mb-1.5 uppercase tracking-wide">Inventra AI</p>}
+                  {msg.role === 'ai' && <p className="text-[10px] font-semibold text-blue-500 dark:text-blue-400 mb-1.5 uppercase tracking-wide">BioSysFlow AI</p>}
                   <div className={`space-y-0.5 ${msg.role === 'user' ? 'text-white' : ''}`}>
                     {renderText(msg.text)}
                   </div>

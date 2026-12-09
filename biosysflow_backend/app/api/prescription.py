@@ -29,7 +29,7 @@ def upload_prescription(
 
     upload_result = cloudinary.uploader.upload(
         file.file,
-        folder="inventra/prescriptions",
+        folder="biosysflow/prescriptions",
         resource_type="auto"
     )
 

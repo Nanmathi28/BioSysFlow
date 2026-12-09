@@ -167,9 +167,9 @@ export default function CustomerPortal() {
         <div className="max-w-5xl mx-auto px-6 h-14 flex items-center gap-4">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center">
-              <span className="text-white text-xs font-bold">Ix</span>
+              <span className="text-white text-xs font-bold">BF</span>
             </div>
-            <span className="font-bold text-gray-800 dark:text-white">Inventra</span>
+            <span className="font-bold text-gray-800 dark:text-white">BioSysFlow</span>
             <span className="text-xs text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30 px-2 py-0.5 rounded-full font-semibold">Patient Portal</span>
           </div>
           <div className="ml-auto flex items-center gap-3">

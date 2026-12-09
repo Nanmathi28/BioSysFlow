@@ -53,9 +53,9 @@ export default function Login() {
         <div className="relative">
           <div className="flex items-center gap-3 mb-12">
             <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center shadow-lg">
-              <span className="text-white font-bold text-sm">Ix</span>
+              <span className="text-white font-bold text-sm">BF</span>
             </div>
-            <span className="text-white text-xl font-bold">Inventra</span>
+            <span className="text-white text-xl font-bold">BioSysFlow</span>
           </div>
           <h2 className="text-4xl font-bold text-white leading-tight mb-4">
             Intelligent Pharmacy<br />Management Platform
@@ -85,9 +85,9 @@ export default function Login() {
           {/* Mobile logo */}
           <div className="flex lg:hidden items-center gap-2 mb-8">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center">
-              <span className="text-white text-xs font-bold">Ix</span>
+              <span className="text-white text-xs font-bold">BF</span>
             </div>
-            <span className="font-bold text-gray-800 dark:text-white">Inventra</span>
+            <span className="font-bold text-gray-800 dark:text-white">BioSysFlow</span>
           </div>
 
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">Welcome back</h1>

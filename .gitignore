@@ -25,17 +25,17 @@ Thumbs.db
 
 # Python
 venv/
-inventra_backend/venv/
+biosysflow_backend/venv/
 _pycache_/
 **/_pycache_/
 *.py[cod]
 
 # Backend
-inventra_backend/.env
+biosysflow_backend/.env
 
 # Frontend
-inventra_frontend/node_modules/
-inventra_frontend/dist/
+biosysflow_frontend/node_modules/
+biosysflow_frontend/dist/
 
 # Generated reports (optional)
-inventra_backend/reports/
+biosysflow_backend/reports/

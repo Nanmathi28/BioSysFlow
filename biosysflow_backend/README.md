@@ -1,6 +1,6 @@
-# Inventra Backend API
+# BioSysFlow Backend API
 
-A comprehensive inventory management system backend built with FastAPI, PostgreSQL, and SQLAlchemy. This system provides RESTful APIs for managing medicines, inventory, suppliers, alerts, and more.
+A comprehensive AI-powered predictive pharmacy inventory management backend built with FastAPI, PostgreSQL, and SQLAlchemy. This system provides RESTful APIs for managing medicines, inventory, suppliers, alerts, and more.
 
 ## Tech Stack
 
@@ -17,7 +17,7 @@ A comprehensive inventory management system backend built with FastAPI, PostgreS
 ## Project Structure
 
 ```
-inventra_backend/
+biosysflow_backend/
 ├── app/
 │   ├── api/              # API endpoints
 │   │   ├── auth.py       # Authentication endpoints
@@ -124,7 +124,7 @@ inventra_backend/
 
 1. **Clone the repository**
    ```bash
-   cd inventra-v2/inventra_backend
+   cd biosysflow_backend
    ```
 
 2. **Create a virtual environment**
@@ -156,7 +156,7 @@ inventra_backend/
    
    Edit the `.env` file with your database credentials:
    ```
-   DATABASE_URL=postgresql://username:password@localhost:5432/inventra_db
+   DATABASE_URL=postgresql://username:password@localhost:5432/biosysflow_db
    SECRET_KEY=your-secret-key-here
    ALGORITHM=HS256
    ACCESS_TOKEN_EXPIRE_MINUTES=30
@@ -164,7 +164,7 @@ inventra_backend/
 
 6. **Create the database**
    ```bash
-   Create a PostgreSQL database named inventra_db using pgAdmin or SQL Shell.
+   Create a PostgreSQL database named biosysflow_db using pgAdmin or SQL Shell.
    ```
 
 7. **Run database migrations**
@@ -307,7 +307,7 @@ Placeholders and comments are included in the codebase where ML features can be 
 
 ## License
 
-This project is part of the Inventra Inventory Management System.
+This project is part of the BioSysFlow AI-Powered Predictive Pharmacy Inventory Management System.
 
 ## Support
 
