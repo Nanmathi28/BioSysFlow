@@ -6,10 +6,8 @@ import {
 } from 'recharts';
 import { Package, DollarSign, TrendingUp, Activity, AlertTriangle, Clock, ShoppingCart, Zap, Pill, Boxes, Target, AlertCircle, Calendar, RefreshCw, Brain, Lightbulb } from 'lucide-react';
 import { KPICard, SectionCard, Badge } from '../components/ui';
+import { lossCategoryColor } from '../utils/uiHelpers';
 import { api } from '../services/api';
-
-
-const COLORS = ['#22c55e', '#f59e0b', '#ef4444', '#6b7280'];
 
 function fmt(v) {
   if (!v && v !== 0) return '—';
@@ -67,7 +65,7 @@ export default function Dashboard() {
 
   const kpis = [
     { icon: <Pill size={20} />, label: 'Total Medicines', value: summary ? summary.total_medicines.toString() : '0', sub: 'Total registered', trend: '', color: 'blue', delay: 0 },
-    { icon: <DollarSign size={20} />, label: 'Inventory Items', value: summary ? summary.total_inventory_items.toString() : '0', sub: 'Active inventory rows', trend: '', color: 'green', delay: 0.05 },
+    { icon: <DollarSign size={20} />, label: 'Inventory Items', value: summary ? summary.total_inventory_items.toString() : '0', sub: 'Active inventory rows', trend: '', color: 'cyan', delay: 0.05 },
     { icon: <TrendingUp size={20} />, label: 'Low Stock Items', value: summary ? summary.low_stock_items.toString() : '0', sub: 'Reorder soon', trend: '', color: 'amber', delay: 0.1 },
     { icon: <AlertCircle size={20} />, label: 'Critical Medicines', value: summary ? summary.critical_stock_items.toString() : '0', sub: 'Immediate action', trend: '', color: 'red', delay: 0.15 },
     { icon: <Calendar size={20} />, label: 'Near Expiry', value: summary ? summary.near_expiry_items.toString() : '0', sub: 'Within 30 days', trend: '', color: 'amber', delay: 0.2 },
@@ -123,7 +121,7 @@ export default function Dashboard() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
         {kpis.map((k, i) => (
           <KPICard key={i} icon={k.icon} label={k.label} value={k.value} sub={k.sub} trend={k.trend} color={k.color} delay={k.delay} />
         ))}
@@ -157,7 +155,7 @@ export default function Dashboard() {
             <PieChart>
               <Pie data={inventoryHealth} cx="50%" cy="50%" innerRadius={80} outerRadius={120} paddingAngle={2} dataKey="value">
                 {inventoryHealth.map((e, i) => (
-                  <Cell key={i} fill={COLORS[i]} />
+                  <Cell key={i} fill={e.color || '#6b7280'} />
                 ))}
               </Pie>
               <Tooltip formatter={(v, n) => [v, n]} />
@@ -167,7 +165,7 @@ export default function Dashboard() {
             {inventoryHealth.map((item, i) => (
               <div key={i} className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
-                  <span className="w-2.5 h-2.5 rounded-sm" style={{ background: COLORS[i] }} />
+                  <span className="w-2.5 h-2.5 rounded-sm" style={{ background: item.color || '#6b7280' }} />
                   {item.name}
                 </span>
                 <span className="font-semibold text-gray-700 dark:text-gray-300">{item.value}</span>
@@ -216,16 +214,7 @@ export default function Dashboard() {
                   {lossByCategory.map((entry, index) => (
                     <Cell
                       key={index}
-                      fill={[
-                        "#3b82f6",
-                        "#10b981",
-                        "#f59e0b",
-                        "#8b5cf6",
-                        "#ef4444",
-                        "#06b6d4",
-                        "#84cc16",
-                        "#ec4899"
-                      ][index % 8]}
+                      fill={lossCategoryColor(entry.category, index)}
                     />
                   ))}
                 </Bar>

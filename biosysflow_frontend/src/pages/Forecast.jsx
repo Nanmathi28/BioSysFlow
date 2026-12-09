@@ -99,12 +99,12 @@ export default function Forecast() {
               <YAxis tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
               <Tooltip />
               <Bar dataKey="actual" fill="#93c5fd" radius={[3, 3, 0, 0]} name="Current Demand" />
-              <Bar dataKey="predicted" fill="#34d399" radius={[3, 3, 0, 0]} name="Predicted Demand" />
+              <Bar dataKey="predicted" fill="#8b5cf6" radius={[3, 3, 0, 0]} name="Predicted Demand" />
             </BarChart>
           </ResponsiveContainer>
           <div className="flex gap-4 mt-2 text-xs text-gray-400">
             <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-blue-300 inline-block" />Current Demand</span>
-            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-green-400 inline-block" />Predicted Demand</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-purple-500 inline-block" />Predicted Demand</span>
           </div>
         </SectionCard>
 

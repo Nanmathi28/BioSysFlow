@@ -1,7 +1,6 @@
 // Smart Restocking page
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { SectionCard, KPICard, Badge, PriorityBadge } from '../components/ui';
 import { api } from '../services/api';
 
@@ -101,7 +100,7 @@ export function Restock() {
         <KPICard label="Critical Reorders" value={restockData?.critical_count || 0} sub="Immediate action" color="red" delay={0} />
         <KPICard label="High Priority" value={restockData?.high_priority_count || 0} sub="Reorder this week" color="amber" delay={0.05} />
         <KPICard label="Est. Reorder Cost" value={`₹${(restockData?.total_estimated_cost || 0).toLocaleString()}`} sub={`${restockItems.length} medicines`} color="blue" delay={0.1} />
-        <KPICard label="Total Recommendations" value={restockItems.length} sub="AI-generated" color="green" delay={0.15} />
+        <KPICard label="Total Recommendations" value={restockItems.length} sub="AI-generated" color="cyan" delay={0.15} />
       </div>
 
       <SectionCard title="AI Reorder Recommendations">

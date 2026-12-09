@@ -5,6 +5,7 @@ import {
 } from 'recharts';
 import { Download, Printer, BarChart3, Package, Recycle, Target } from 'lucide-react';
 import { SectionCard, KPICard } from '../components/ui';
+import { lossCategoryColor, SUPPLIER_COLOR, SUPPLIER_TRACK_CLASS } from '../utils/uiHelpers';
 import { api } from '../services/api';
 
 export default function Reports() {
@@ -86,7 +87,7 @@ useEffect(() => {
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <KPICard icon={<BarChart3 size={20} />} label="Total Sales" value={`₹${totalSales.toLocaleString()}`} sub="Year to date" color="blue" delay={0} />
-        <KPICard icon={<Package size={20} />} label="Total Medicines" value={totalMedicines} sub="Registered" color="green" delay={0.05} />
+        <KPICard icon={<Package size={20} />} label="Total Medicines" value={totalMedicines} sub="Registered" color="cyan" delay={0.05} />
         <KPICard icon={<Recycle size={20} />} label="Critical Stock" value={criticalStock} sub="Needs attention" color="amber" delay={0.1} />
         <KPICard icon={<Target size={20} />} label="Active Suppliers" value={supplierPerf.length} sub="Registered" color="purple" delay={0.15} />
       </div>
@@ -152,16 +153,7 @@ useEffect(() => {
               {lossByCategory.map((entry, index) => (
                 <Cell
                   key={index}
-                  fill={[
-                    "#3b82f6",
-                    "#10b981",
-                    "#f59e0b",
-                    "#8b5cf6",
-                    "#ef4444",
-                    "#06b6d4",
-                    "#84cc16",
-                    "#ec4899"
-                  ][index % 8]}
+                  fill={lossCategoryColor(entry.category, index)}
                 />
               ))}
             </Bar>
@@ -202,8 +194,8 @@ useEffect(() => {
                     <span className="font-medium text-gray-700 dark:text-gray-300">{s.supplier_name}</span>
                     <span className="text-gray-400">{s.reliability.toFixed(1)}% reliability</span>
                   </div>
-                  <div className="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                    <div className="h-full rounded-full bg-gradient-to-r from-blue-400 to-blue-600 transition-all" style={{ width: `${s.reliability}%` }} />
+                  <div className={`h-2 ${SUPPLIER_TRACK_CLASS} rounded-full overflow-hidden`}>
+                    <div className="h-full rounded-full transition-all" style={{ width: `${s.reliability}%`, backgroundColor: SUPPLIER_COLOR }} />
                   </div>
                 </div>
               ))}

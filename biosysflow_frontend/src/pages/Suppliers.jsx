@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { MapPin, Phone, Star, Plus } from 'lucide-react';
 import { SectionCard, KPICard } from '../components/ui';
+import { SUPPLIER_COLOR, SUPPLIER_BAR_CLASS, SUPPLIER_TRACK_CLASS } from '../utils/uiHelpers';
 import { api } from '../services/api';
 
 export default function Suppliers() {
@@ -228,15 +229,15 @@ export default function Suppliers() {
                   </div>
                   <div>
                     <p className="text-[10px] text-gray-400">Pending Orders</p>
-                    <p className="text-sm font-semibold text-amber-600">
-                      {s.pending_orders}
+                    <p className={`text-sm font-semibold ${s.pending_orders > 0 ? 'text-amber-600' : 'text-gray-500 dark:text-gray-400'}`}>
+                      {s.pending_orders ?? 0}
                     </p>
                   </div>
                 </div>
 
                 <div className="mt-2">
-                  <div className="h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-green-400 to-green-600 rounded-full" style={{ width: `${perfData[i]?.reliability || 80}%` }} />
+                  <div className={`h-1.5 ${SUPPLIER_TRACK_CLASS} rounded-full overflow-hidden`}>
+                    <div className={`h-full bg-gradient-to-r ${SUPPLIER_BAR_CLASS} rounded-full`} style={{ width: `${perfData[i]?.reliability || 80}%` }} />
                   </div>
                 </div>
                 <div className="flex gap-2 mt-3">
@@ -255,7 +256,7 @@ export default function Suppliers() {
               <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
               <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fill: '#6b7280' }} tickLine={false} axisLine={false} />
               <Tooltip formatter={v => `${v}%`} />
-              <Bar dataKey="reliability" fill="#4ade80" radius={[0, 4, 4, 0]} name="Reliability" />
+              <Bar dataKey="reliability" fill={SUPPLIER_COLOR} radius={[0, 4, 4, 0]} name="Reliability" />
             </BarChart>
           </ResponsiveContainer>
         </SectionCard>

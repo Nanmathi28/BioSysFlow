@@ -67,6 +67,7 @@ export default function Inventory() {
   const paged = filtered.slice((page - 1) * perPage, page * perPage);
 
   const lowCriticalCount = items.filter(m => m.stock_status !== 'GREEN').length;
+  const totalUnits = items.reduce((sum, m) => sum + (m.current_stock || 0), 0);
 
   const handleAddInventory = async () => {
     // Client-side validation
@@ -203,7 +204,7 @@ export default function Inventory() {
           { label: 'Total Records', value: items.length, color: 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' },
           { label: 'Healthy', value: items.filter(m => m.stock_status === 'GREEN').length, color: 'bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400' },
           { label: 'Low/Critical', value: lowCriticalCount, color: 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400' },
-          
+          { label: 'Units in Stock', value: totalUnits.toLocaleString('en-IN'), color: 'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400' },
         ].map((s, i) => (
           <div key={i} className={`rounded-xl px-4 py-3 ${s.color}`}>
             <p className="text-2xl font-bold">{s.value}</p>
@@ -222,7 +223,7 @@ export default function Inventory() {
               value={search}
               onChange={e => { setSearch(e.target.value); setPage(1); }}
               placeholder="Search medicines or ID…"
-              className="w-full pl-10 pr-4 py-2 border rounded-lg"
+              className="w-full pl-10 pr-4 py-2 border rounded-lg bg-white dark:bg-gray-800 dark:border-gray-700 text-gray-800 dark:text-gray-100 placeholder-gray-400"
             />
           </div>
           <select value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} className="input-field sm:w-44">
@@ -271,7 +272,7 @@ export default function Inventory() {
       ? 'text-red-600'
       : m.stock_status === 'YELLOW'
       ? 'text-amber-600'
-      : 'text-gray-700 dark:text-gray-300'
+      : 'text-green-600'
   }`}
 >
   {m.current_stock}

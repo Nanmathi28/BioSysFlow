@@ -197,7 +197,7 @@ export default function Medicines() {
                 setPage(1);
               }}
               placeholder="Search medicines or ID..."
-              className="w-full pl-10 pr-4 py-2 border rounded-lg"
+              className="w-full pl-10 pr-4 py-2 border rounded-lg bg-white dark:bg-gray-800 dark:border-gray-700 text-gray-800 dark:text-gray-100 placeholder-gray-400"
             />
           </div>
           <select value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} className="input-field sm:w-48 py-2.5">

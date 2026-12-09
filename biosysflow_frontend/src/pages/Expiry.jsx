@@ -3,9 +3,8 @@ import { motion } from 'framer-motion';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { AlertCircle, AlertTriangle, Skull, DollarSign, Calendar } from 'lucide-react';
 import { SectionCard, KPICard, Badge } from '../components/ui';
+import { lossCategoryColor } from '../utils/uiHelpers';
 import { api } from '../services/api';
-
-const COLORS = ['#ef4444', '#f59e0b', '#3b82f6', '#22c55e'];
 
 export default function Expiry() {
   const [criticalMedicines, setCriticalMedicines] = useState([]);
@@ -178,16 +177,7 @@ export default function Expiry() {
                   {lossByCategory.map((entry, index) => (
                     <Cell
                       key={index}
-                      fill={[
-                        "#3b82f6", // Blue
-                        "#10b981", // Green
-                        "#f59e0b", // Orange
-                        "#8b5cf6", // Purple
-                        "#ef4444", // Red
-                        "#06b6d4", // Cyan
-                        "#84cc16", // Lime
-                        "#ec4899", // Pink
-                      ][index % 8]}
+                      fill={lossCategoryColor(entry.category, index)}
                     />
                   ))}
                 </Bar>
@@ -225,7 +215,7 @@ export default function Expiry() {
                         {e.daysLeft}
                       </span>
                     </td>
-                    <td className="table-td"><Badge variant={e.risk}>{e.risk.charAt(0).toUpperCase() + e.risk.slice(1)} Risk</Badge></td>
+                    <td className="table-td"><Badge variant={{ high: 'high', medium: 'medium', low: 'healthy' }[e.risk] || 'gray'}>{e.risk.charAt(0).toUpperCase() + e.risk.slice(1)} Risk</Badge></td>
                   </motion.tr>
                 ))}
               </tbody>

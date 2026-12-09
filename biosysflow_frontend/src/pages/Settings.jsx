@@ -4,6 +4,7 @@ import { Save, User, Shield, Palette, CheckCircle, Camera } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { SectionCard } from '../components/ui';
+import { maskPhoneNumber } from '../utils/uiHelpers';
 import { api } from '../services/api';
 import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
 
@@ -53,6 +54,7 @@ export default function Settings() {
   const [toast, setToast] = useState(null);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
+  const [editingPhone, setEditingPhone] = useState(false);
   // Profile state - pre-fill from logged in user
   const [profile, setProfile] = useState({
     name: user?.full_name || '',
@@ -255,30 +257,56 @@ export default function Settings() {
                         </label>
                         {f.key === "phone" ? (
 
-                          <PhoneInput
-                            international
-                            defaultCountry="IN"
-                            value={profile.phone}
-                            onChange={(value) => {
-                              setProfile(prev => ({
-                                ...prev,
-                                phone: value || ""
-                              }));
+                          editingPhone ? (
+                            <div className="flex items-center gap-2">
+                              <div className="flex-1">
+                                <PhoneInput
+                                  international
+                                  defaultCountry="IN"
+                                  value={profile.phone}
+                                  onChange={(value) => {
+                                    setProfile(prev => ({
+                                      ...prev,
+                                      phone: value || ""
+                                    }));
 
-                              if (value && !isValidPhoneNumber(value)) {
-                                setErrors(prev => ({
-                                  ...prev,
-                                  phone: "Enter a valid phone number."
-                                }));
-                              } else {
-                                setErrors(prev => ({
-                                  ...prev,
-                                  phone: ""
-                                }));
-                              }
-                            }}
-                            className="input-field"
-                          />
+                                    if (value && !isValidPhoneNumber(value)) {
+                                      setErrors(prev => ({
+                                        ...prev,
+                                        phone: "Enter a valid phone number."
+                                      }));
+                                    } else {
+                                      setErrors(prev => ({
+                                        ...prev,
+                                        phone: ""
+                                      }));
+                                    }
+                                  }}
+                                  className="input-field"
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setEditingPhone(false)}
+                                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                              >
+                                Done
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              <div className="input-field flex items-center text-gray-500 dark:text-gray-400 cursor-default select-none">
+                                {maskPhoneNumber(profile.phone) || '—'}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setEditingPhone(true)}
+                                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                              >
+                                Edit
+                              </button>
+                            </div>
+                          )
 
                         ) : (
 
@@ -319,6 +347,7 @@ export default function Settings() {
                     {[
                       { label: "Role", value: roleLabels[user?.role] },
                       { label: "Specialization", value: profile.specialization },
+                      { label: "Phone", value: maskPhoneNumber(profile.phone || user?.phone) || '—' },
                     ].map((item, i) => (
                       <div key={i} className="p-3 bg-gray-50 dark:bg-gray-700/40 rounded-xl">
                         <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">{item.label}</p>

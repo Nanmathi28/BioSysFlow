@@ -289,8 +289,8 @@ export default function CustomerPortal() {
             ) : (
               orders.map((o, i) => (
                 <div key={o.id} className="flex items-center gap-4 px-5 py-4 border-b border-gray-50 dark:border-gray-700/40 last:border-0 hover:bg-gray-50/50 dark:hover:bg-gray-700/20 transition-colors">
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${o.status === 'delivered' ? 'bg-green-50 dark:bg-green-900/20' : o.status === 'pending' ? 'bg-amber-50 dark:bg-amber-900/20' : 'bg-blue-50 dark:bg-blue-900/20'}`}>
-                    {o.status === 'delivered' ? <CheckCircle size={16} className="text-green-500" /> : o.status === 'pending' ? <Clock size={16} className="text-amber-500" /> : <Package size={16} className="text-blue-500" />}
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${o.status === 'delivered' ? 'bg-green-50 dark:bg-green-900/20' : o.status === 'pending' ? 'bg-amber-50 dark:bg-amber-900/20' : o.status === 'cancelled' ? 'bg-red-50 dark:bg-red-900/20' : 'bg-blue-50 dark:bg-blue-900/20'}`}>
+                    {o.status === 'delivered' ? <CheckCircle size={16} className="text-green-500" /> : o.status === 'pending' ? <Clock size={16} className="text-amber-500" /> : o.status === 'cancelled' ? <XCircle size={16} className="text-red-500" /> : <Package size={16} className="text-blue-500" />}
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{o.order_number}</p>
@@ -300,7 +300,7 @@ export default function CustomerPortal() {
                     <p className="text-sm font-bold text-gray-700 dark:text-gray-300">₹{Number(o.total_amount).toLocaleString("en-IN") || '0.00'}</p>
                     <p className="text-[10px] text-gray-400 mt-0.5">{new Date(o.created_at).toLocaleDateString()}</p>
                   </div>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold capitalize ${o.status === 'delivered' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' : o.status === 'pending' ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400' : 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400'}`}>{o.status}</span>
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold capitalize ${o.status === 'delivered' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' : o.status === 'pending' ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400' : o.status === 'cancelled' ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400' : 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400'}`}>{o.status}</span>
                 </div>
               ))
             )}

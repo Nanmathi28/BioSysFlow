@@ -17,7 +17,7 @@ import {
 const typeConfig = {
   critical: { label: 'Critical Stock', color: 'text-red-600', bg: 'bg-red-50 dark:bg-red-900/20', border: 'border-red-200 dark:border-red-800/40', dot: 'bg-red-500', icon: AlertTriangle },
   low: { label: 'Low Stock', color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-900/20', border: 'border-amber-200 dark:border-amber-700/40', dot: 'bg-amber-500', icon: Bell },
-  expiry: { label: 'Expiry Alert', color: 'text-orange-600', bg: 'bg-orange-50 dark:bg-orange-900/20', border: 'border-orange-200 dark:border-orange-700/40', dot: 'bg-orange-500', icon: Clock },
+  expiry: { label: 'Expiry Alert', color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-900/20', border: 'border-amber-200 dark:border-amber-700/40', dot: 'bg-amber-500', icon: Clock },
   requests: { label: 'Patient Requests', color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-900/20', border: 'border-blue-200 dark:border-blue-700/40', dot: 'bg-blue-500', icon: ShoppingCart },
   prescription: { label: "Prescription Upload", color: "text-indigo-600", bg: "bg-indigo-50 dark:bg-indigo-900/20", border: "border-indigo-200 dark:border-indigo-700/40", dot: "bg-indigo-500", icon: FileText, },
 };
@@ -72,7 +72,7 @@ export default function Alerts() {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-5">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         {[
           { label: 'All Alerts', value: alerts.length, color: 'blue', icon: <Bell size={20} /> },
           { label: 'Critical', value: alerts.filter(a => typeKey[a.alert_type] === 'critical').length, color: 'red', icon: <AlertOctagon size={20} /> },
@@ -98,7 +98,7 @@ export default function Alerts() {
       </div>
 
       <SectionCard>
-        <div className="space-y-8 max-w-7xl mx-auto px-6">
+        <div className="space-y-4">
           {loading ? (
             <div className="text-center py-10 text-gray-500">Loading alerts from backend…</div>
           ) : filtered.length === 0 ? (
@@ -130,7 +130,7 @@ export default function Alerts() {
 
                         <div className="flex gap-4">
 
-                          <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
                             <Icon className={cfg.color} size={22} />
                           </div>
 
@@ -252,7 +252,7 @@ export default function Alerts() {
 
                         <div className="flex gap-4">
 
-                          <div className="w-12 h-12 rounded-xl bg-indigo-100 flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center">
                             <FileText className="text-indigo-600" size={22} />
                           </div>
 
