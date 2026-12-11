@@ -1,12 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api import auth, medicines, inventory, suppliers, expiry, alerts, dashboard, forecast, restocking, analytics, portal, export, orders, restock_requests, prescription
+from app.api.v2 import forecasts as v2_forecasts, research as v2_research, sales as v2_sales
 from app.models.prescription import Prescription
 from app.config.settings import settings
 from app.database.connection import engine, Base
 import logging
-from fastapi.staticfiles import StaticFiles
-
 from fastapi.staticfiles import StaticFiles
 import os
 
@@ -65,6 +64,9 @@ app.include_router(export.router)
 app.include_router(orders.router)
 app.include_router(restock_requests.router)
 app.include_router(prescription.router)
+app.include_router(v2_forecasts.router)
+app.include_router(v2_sales.router)
+app.include_router(v2_research.router)
 
 
 @app.get("/")

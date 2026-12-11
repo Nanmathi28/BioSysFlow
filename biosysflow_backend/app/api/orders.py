@@ -17,6 +17,7 @@ from app.schemas.order import (
 )
 from app.auth.dependencies import get_current_user
 from app.models.alert import Alert, AlertType, AlertStatus
+from app.services.sales_ledger_service import FULFILLED_ORDER_STATUSES, sync_fulfilled_order_to_ledger
 
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
@@ -218,6 +219,7 @@ def update_order(
     for field, value in update_data.items():
         setattr(order, field, value)
 
+    sync_fulfilled_order_to_ledger(db, order, recorded_by_user_id=current_user.id, commit=False)
     db.commit()
     db.refresh(order)
 
@@ -235,42 +237,45 @@ def approve_order(
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
-    # Update order status
-    order.status = OrderStatus.CONFIRMED
+    current_status = order.status.value if hasattr(order.status, "value") else str(order.status or "").lower()
+    if current_status not in FULFILLED_ORDER_STATUSES:
+        # Update order status
+        order.status = OrderStatus.CONFIRMED
 
-    # Reduce inventory only after approval
-    for item in order.order_items:
-        inventory = (
-            db.query(Inventory)
-            .filter(Inventory.medicine_id == item.medicine_id)
+        # Reduce inventory only once on first approval
+        for item in order.order_items:
+            inventory = (
+                db.query(Inventory)
+                .filter(Inventory.medicine_id == item.medicine_id)
+                .first()
+            )
+
+            if inventory:
+                inventory.current_stock -= item.quantity
+
+                if inventory.current_stock <= inventory.safety_stock:
+                    inventory.stock_status = "RED"
+
+                elif inventory.current_stock <= inventory.reorder_level:
+                    inventory.stock_status = "YELLOW"
+
+                else:
+                    inventory.stock_status = "GREEN"
+
+        # Resolve patient request alert
+        alert = (
+            db.query(Alert)
+            .filter(
+                Alert.message.contains(order.order_number),
+                Alert.alert_type == "patient_request",
+            )
             .first()
         )
 
-        if inventory:
-            inventory.current_stock -= item.quantity
+        if alert:
+            alert.status = AlertStatus.RESOLVED
 
-            if inventory.current_stock <= inventory.safety_stock:
-                inventory.stock_status = "RED"
-
-            elif inventory.current_stock <= inventory.reorder_level:
-                inventory.stock_status = "YELLOW"
-
-            else:
-                inventory.stock_status = "GREEN"
-
-    # Resolve patient request alert
-    alert = (
-        db.query(Alert)
-        .filter(
-            Alert.message.contains(order.order_number),
-            Alert.alert_type == "patient_request",
-        )
-        .first()
-    )
-
-    if alert:
-        alert.status = AlertStatus.RESOLVED
-
+    sync_fulfilled_order_to_ledger(db, order, recorded_by_user_id=current_user.id, commit=False)
     db.commit()
 
     return {"message": "Order approved successfully"}

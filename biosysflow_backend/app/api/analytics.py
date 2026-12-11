@@ -6,6 +6,9 @@ from app.database.connection import get_db
 from app.models.medicine import Medicine
 from app.models.inventory import Inventory
 from app.models.supplier import Supplier
+from app.models.forecasting import MedicineSalesTransaction
+from app.models.order import Order, OrderItem
+from app.services.sales_ledger_service import FULFILLED_ORDER_STATUSES
 from app.schemas.analytics import (
     AnalyticsResponse, CategoryDistribution, StockStatusDistribution,
     ExpiryRiskDistribution, MonthlyTrend, SupplierPerformance
@@ -165,32 +168,38 @@ def get_analytics(db: Session = Depends(get_db)):
         }
         for category, loss in loss_by_category.items()
     ]
-    # Monthly trends (empty - no sales data available)
-    from app.api.forecast import build_medicine_features, run_prediction
-    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
-    inventories = db.query(Inventory).join(Medicine).all()
-
-    base_demand = 0
-
-    for inventory in inventories:
-     features = build_medicine_features(
-        inventory.medicine,
-        inventory
+    # Monthly trends derived strictly from recorded production sales (no synthetic multipliers)
+    monthly_totals: dict[str, float] = {}
+    sales_rows = (
+        db.query(MedicineSalesTransaction.sale_date, MedicineSalesTransaction.quantity_sold)
+        .filter(MedicineSalesTransaction.transaction_type == "sale_standard")
+        .all()
     )
-
-     base_demand += run_prediction(features)
-
-    monthly_trends = []
-
-    growth = [1.00, 1.04, 1.08, 1.12, 1.16, 1.20]
-
-    for month, factor in zip(months, growth):
-     monthly_trends.append(
-        MonthlyTrend(
-            month=month,
-            value=int(base_demand * factor)
+    if sales_rows:
+        for sale_dt, qty in sales_rows:
+            ym = sale_dt.strftime("%Y-%m")
+            monthly_totals[ym] = monthly_totals.get(ym, 0.0) + float(qty or 0.0)
+    else:
+        order_rows = (
+            db.query(Order.created_at, Order.status, OrderItem.quantity)
+            .join(OrderItem, OrderItem.order_id == Order.id)
+            .all()
         )
-    )
+        for created_dt, ord_status, qty in order_rows:
+            status_norm = (
+                str(ord_status.value).strip().lower()
+                if hasattr(ord_status, "value")
+                else str(ord_status or "").strip().lower()
+            )
+            if status_norm not in FULFILLED_ORDER_STATUSES or created_dt is None:
+                continue
+            ym = created_dt.strftime("%Y-%m")
+            monthly_totals[ym] = monthly_totals.get(ym, 0.0) + float(qty or 0.0)
+
+    monthly_trends = [
+        MonthlyTrend(month=ym, value=int(round(monthly_totals[ym])))
+        for ym in sorted(monthly_totals.keys())[-12:]
+    ]
     # Supplier performance (use actual reliability_score from database)
     suppliers = db.query(Supplier).all()
     supplier_performance = [

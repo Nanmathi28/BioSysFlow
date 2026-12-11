@@ -128,3 +128,25 @@ export async function getPrescriptions() {
 export const changePassword = (data) =>
   api.put("/auth/change-password", data);
 
+// Stage 3/4 v2 TSB Demand Forecasting, Unified Sales Ledger & Research Benchmarks
+export const getForecastSummary = () =>
+  api.get('/api/v2/forecasts/summary');
+
+export const getMedicineForecast = (medicineId) =>
+  api.get(`/api/v2/forecasts/medicine/${encodeURIComponent(medicineId)}`);
+
+export const generateForecasts = (payload = {}) =>
+  api.post('/api/v2/forecasts/generate', payload);
+
+export const evaluateForecasts = (payload = {}) =>
+  api.post('/api/v2/forecasts/evaluate', payload);
+
+export const recordCounterSale = (payload) =>
+  api.post('/api/v2/sales/record', payload);
+
+export const getRecentSales = (limit = 25) =>
+  api.get(`/api/v2/sales/recent?limit=${encodeURIComponent(limit)}`);
+
+export const getResearchBenchmarks = () =>
+  api.get('/api/v2/research/benchmarks');
+

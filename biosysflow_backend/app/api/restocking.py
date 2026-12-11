@@ -5,11 +5,8 @@ from app.models.medicine import Medicine
 from app.models.inventory import Inventory
 from app.models.supplier import Supplier
 from app.schemas.restocking import RestockResponse, RestockItem
+from app.models.forecasting import ForecastModelRun, WeeklyDemandForecast
 from app.models.restock_request import RestockRequest
-# Re-use the EXACT same feature builder and prediction runner as Forecast.
-# This guarantees that Forecast and Restocking always produce identical
-# predictions for the same medicine — there is only one prediction pipeline.
-from app.api.forecast import build_medicine_features, run_prediction
 
 router = APIRouter(prefix="/restocking", tags=["Restocking"])
 
@@ -78,6 +75,25 @@ def get_restocking_recommendations(db: Session = Depends(get_db)):
         for r in requests
     }
 
+    latest_run = (
+        db.query(ForecastModelRun)
+        .filter(ForecastModelRun.status == "completed")
+        .order_by(ForecastModelRun.forecast_origin_week_start.desc(), ForecastModelRun.id.desc())
+        .first()
+    )
+    forecast_map: dict[int, float] = {}
+    if latest_run is not None:
+        fc_rows = (
+            db.query(WeeklyDemandForecast.medicine_id, WeeklyDemandForecast.predicted_qty)
+            .filter(
+                WeeklyDemandForecast.forecast_origin_week_start == latest_run.forecast_origin_week_start,
+                WeeklyDemandForecast.horizon_weeks == 1,
+                WeeklyDemandForecast.predicted_qty.isnot(None),
+            )
+            .all()
+        )
+        forecast_map = {int(mid): float(qty) for mid, qty in fc_rows if qty is not None}
+
     recommendations = []
     total_cost = 0.0
     critical_count = 0
@@ -95,15 +111,17 @@ def get_restocking_recommendations(db: Session = Depends(get_db)):
 
         existing_request = request_map.get(medicine.id)
 
-        # ML prediction
-        features = build_medicine_features(medicine, inventory)
-        predicted_demand = run_prediction(features)
-
-        # Recommended quantity
-        recommended_qty = max(
-            0,
-            predicted_demand + safety_stock - current_stock
-        )
+        # Use persisted TSB h=1 forecast when available; never fabricate demand
+        raw_fc = forecast_map.get(int(medicine.id))
+        if raw_fc is not None:
+            predicted_demand = max(0, int(round(raw_fc)))
+            recommended_qty = max(0, predicted_demand + safety_stock - current_stock)
+        else:
+            predicted_demand = 0
+            if current_stock <= safety_stock or current_stock <= reorder_level:
+                recommended_qty = max(0, reorder_level + safety_stock - current_stock)
+            else:
+                recommended_qty = 0
 
         if not _needs_restock(
             current_stock,

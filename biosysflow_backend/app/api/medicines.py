@@ -12,11 +12,6 @@ router = APIRouter(prefix="/medicines", tags=["Medicines"])
 
 @router.get("", response_model=List[MedicineResponse])
 def get_medicines(db: Session = Depends(get_db)):
-    return db.query(Medicine).all()
-
-
-@router.get("", response_model=List[MedicineResponse])
-def get_medicines(db: Session = Depends(get_db)):
     return (
         db.query(Medicine)
         .order_by(Medicine.id)

@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   LineChart, Line, AreaChart, Area, BarChart, Bar,
   PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
-import { Package, DollarSign, TrendingUp, Activity, AlertTriangle, Clock, ShoppingCart, Zap, Pill, Boxes, Target, AlertCircle, Calendar, RefreshCw, Brain, Lightbulb } from 'lucide-react';
+import { Package, DollarSign, TrendingUp, Activity, AlertTriangle, Clock, ShoppingCart, Zap, Pill, Boxes, Target, AlertCircle, Calendar, RefreshCw, Brain, ArrowRight } from 'lucide-react';
 import { KPICard, SectionCard, Badge } from '../components/ui';
 import { lossCategoryColor } from '../utils/uiHelpers';
-import { api } from '../services/api';
+import { api, getForecastSummary } from '../services/api';
 
 function fmt(v) {
   if (!v && v !== 0) return '—';
@@ -24,6 +25,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [orders, setOrders] = useState([]);
+  const [forecastSummary, setForecastSummary] = useState(null);
   const lossByCategory = analytics?.loss_by_category || [];
   useEffect(() => {
     const fetchDashboardData = () => {
@@ -32,14 +34,16 @@ export default function Dashboard() {
         api.get('/analytics'),
         api.get('/restocking/recommendations'),
         api.get('/alerts'),
-        api.get("/orders/admin")
+        api.get("/orders/admin"),
+        getForecastSummary().catch(() => null),
       ])
-        .then(([summaryData, analyticsData, restockData, alertsData, ordersData]) => {
+        .then(([summaryData, analyticsData, restockData, alertsData, ordersData, fcSummaryData]) => {
           setSummary(summaryData);
           setAnalytics(analyticsData);
           setRestock(restockData);
           setAlerts(alertsData.slice(0, 5));
           setOrders(ordersData.orders || []);
+          setForecastSummary(fcSummaryData);
         })
         .catch(err => {
           console.error('Dashboard error:', err);
@@ -74,12 +78,22 @@ export default function Dashboard() {
 
   const alertColors = { critical: 'red', low: 'amber', expiry: 'amber', forecast: 'blue', restock: 'green' };
 
+  const topForecastItems = [...(forecastSummary?.items || [])]
+    .sort((a, b) => {
+      const av = a.predicted_qty ?? -1;
+      const bv = b.predicted_qty ?? -1;
+      return bv - av;
+    })
+    .slice(0, 5);
+
   // Use analytics data or empty arrays
-  const salesData = analytics?.monthly_trends?.map(t => ({
-    month: t.month,
-    sales: t.value > 0 ? t.value : null,
-    forecast: null
-  })) || [];
+  const salesData = (analytics?.monthly_trends || [])
+    .filter(t => Number.isFinite(Number(t.value)))
+    .map(t => ({
+      month: t.month,
+      sales: Number(t.value) > 0 ? Number(t.value) : null,
+      forecast: null
+    }));
   const inventoryHealth = analytics?.stock_status_distribution || [];
   const categoryDemand = analytics?.category_distribution || [];
   const expiryData = analytics?.expiry_risk_distribution || [];
@@ -129,24 +143,30 @@ export default function Dashboard() {
 
       {/* Charts row 1 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Sales + Forecast */}
-        <SectionCard title="Sales Value Trend & Forecast">
-          <ResponsiveContainer width="100%" height={260}>
-            <AreaChart data={salesData} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
-              <defs>
-                <linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-              <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false} />
-              <YAxis tickFormatter={v => `₹${v / 1000}K`} tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
-              <Tooltip formatter={v => v ? `₹${(v / 1000).toFixed(0)}K` : '—'} />
-              <Area type="monotone" dataKey="forecast" stroke="#8b5cf6" strokeWidth={2} fill="url(#gArea)" name="Forecast" connectNulls dot={{ r: 3, fill: '#8b5cf6' }} />
-              <Line type="monotone" dataKey="sales" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3, fill: '#3b82f6' }} name="Sales" connectNulls={false} />
-            </AreaChart>
-          </ResponsiveContainer>
+        {/* Sales Trend */}
+        <SectionCard title="Monthly Dispensing Trend">
+          {salesData.length === 0 ? (
+            <div className="flex items-center justify-center h-[260px] text-sm text-gray-500 dark:text-gray-400">
+              No monthly dispensing history recorded yet.
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height={260}>
+              <AreaChart data={salesData} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
+                <defs>
+                  <linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false} />
+                <YAxis tickFormatter={v => `${v} u`} tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
+                <Tooltip formatter={v => (v !== null && v !== undefined ? `${Number(v).toLocaleString('en-IN')} units` : '—')} />
+                <Area type="monotone" dataKey="forecast" stroke="#8b5cf6" strokeWidth={2} fill="url(#gArea)" name="Forecast" connectNulls dot={{ r: 3, fill: '#8b5cf6' }} />
+                <Line type="monotone" dataKey="sales" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3, fill: '#3b82f6' }} name="Dispensed Units" connectNulls={false} />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
         </SectionCard>
 
         {/* Inventory Health Donut */}
@@ -246,21 +266,57 @@ export default function Dashboard() {
 
       {/* Bottom panels */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* AI Insights */}
-        <SectionCard title={<div className="flex items-center gap-2"><Brain size={18} className="text-blue-500" /> AI Insights</div>} className="lg:col-span-1">
-          <div className="space-y-3">
-            {[
-              { icon: <TrendingUp size={16} className="text-blue-500" />, text: 'Flu medicine demand expected to increase by 25% due to monsoon season. Restock Paracetamol, Cetirizine immediately.', color: 'bg-blue-50 dark:bg-blue-900/20', border: 'border-blue-200 dark:border-blue-700/40' },
-              { icon: <AlertTriangle size={16} className="text-amber-500" />, text: '3 medicines will expire within 30 days. Estimated potential loss: ₹18,400. Consider promotional discounts.', color: 'bg-amber-50 dark:bg-amber-900/20', border: 'border-amber-200 dark:border-amber-700/40' },
-              { icon: <Lightbulb size={16} className="text-green-500" />, text: 'Vitamin C demand peaks in Jul–Aug historically. Pre-order 300 units from NutriPharma (lead time: 4 days).', color: 'bg-green-50 dark:bg-green-900/20', border: 'border-green-200 dark:border-green-700/40' },
-              { icon: <Target size={16} className="text-purple-500" />, text: 'Forecast model achieved 94% accuracy for Paracetamol. Confidence improving with new seasonal data.', color: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-700/40' },
-            ].map((ins, i) => (
-              <div key={i} className={`flex gap-2.5 p-3 rounded-xl border ${ins.color} ${ins.border}`}>
-                <span className="flex-shrink-0">{ins.icon}</span>
-                <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">{ins.text}</p>
+        {/* TSB Demand Forecast Overview */}
+        <SectionCard
+          title={<div className="flex items-center gap-2"><Brain size={18} className="text-blue-500" /> TSB Demand Forecast Overview</div>}
+          action={
+            <Link to="/forecast" className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1">
+              Details <ArrowRight size={12} />
+            </Link>
+          }
+          className="lg:col-span-1"
+        >
+          {!forecastSummary || !forecastSummary.latest_run ? (
+            <div className="space-y-3 py-2 text-xs text-gray-500 dark:text-gray-400">
+              <p>No weekly TSB forecast run has been executed yet (`INR` live ledger).</p>
+              <Link to="/forecast" className="btn-secondary inline-flex text-xs">
+                Open Forecast Workspace
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <span>Origin week: <strong className="text-gray-700 dark:text-gray-200">{forecastSummary.latest_run.forecast_origin_week_start}</strong></span>
+                <Badge variant="blue">TSB α=0.20, β=0.20</Badge>
               </div>
-            ))}
-          </div>
+              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="p-2 rounded-lg bg-green-50 dark:bg-green-900/20">
+                  <p className="font-bold text-green-700 dark:text-green-400">{forecastSummary.breakdown?.tsb_primary_count ?? 0}</p>
+                  <p className="text-[11px] text-gray-500">Primary TSB</p>
+                </div>
+                <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/20">
+                  <p className="font-bold text-blue-700 dark:text-blue-400">{forecastSummary.breakdown?.fallback_count ?? 0}</p>
+                  <p className="text-[11px] text-gray-500">Fallback</p>
+                </div>
+                <div className="p-2 rounded-lg bg-gray-50 dark:bg-gray-700/50">
+                  <p className="font-bold text-gray-700 dark:text-gray-300">{forecastSummary.breakdown?.insufficient_history_count ?? 0}</p>
+                  <p className="text-[11px] text-gray-500">No History</p>
+                </div>
+              </div>
+              <div className="space-y-1.5 pt-1">
+                {topForecastItems.map(item => (
+                  <div key={item.medicine_id} className="flex items-center justify-between text-xs py-1 border-b border-gray-100 dark:border-gray-700/60 last:border-0">
+                    <span className="font-medium text-gray-700 dark:text-gray-200 truncate pr-2">{item.medicine_name}</span>
+                    <span className="font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                      {item.predicted_qty === null || item.predicted_qty === undefined
+                        ? 'Insufficient History (N/A)'
+                        : `${Number(item.predicted_qty).toFixed(1)} u/wk`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </SectionCard>
 
         {/* Alerts */}
