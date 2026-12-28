@@ -23,10 +23,9 @@ def calculate_stock_status(current_stock, reorder_level, safety_stock):
 
 
 def generate_alerts(db: Session):
-    db.query(Alert).delete()
-    db.commit()
-
-    inventories = db.query(Inventory).join(Medicine).all()
+    inventories = db.query(Inventory).join(Medicine).filter(
+        Inventory.record_source == "operational"
+    ).all()
 
     critical_date = datetime.now() + timedelta(days=30)
 
@@ -42,23 +41,26 @@ def generate_alerts(db: Session):
 
         inventory.stock_status = status
 
-        existing_alert = (
-            db.query(Alert)
-            .filter(
-                Alert.medicine_id == medicine.id, Alert.status == AlertStatus.ACTIVE
-            )
-            .first()
-        )
+        active_stock_alerts = db.query(Alert).filter(
+            Alert.medicine_id == medicine.id,
+            Alert.alert_type.in_([AlertType.CRITICAL_STOCK, AlertType.LOW_STOCK]),
+            Alert.status == AlertStatus.ACTIVE,
+        ).all()
+        expected_alert_type = {
+            "RED": AlertType.CRITICAL_STOCK,
+            "YELLOW": AlertType.LOW_STOCK,
+        }.get(status)
+        for alert in active_stock_alerts:
+            if alert.alert_type != expected_alert_type:
+                alert.status = AlertStatus.RESOLVED
 
         if status == "RED":
-            if status == "RED":
-                if (
-                    existing_alert is None
-                    or existing_alert.alert_type != AlertType.CRITICAL_STOCK
-                ):
-                    if existing_alert is not None:
-                        existing_alert.status = AlertStatus.RESOLVED
-
+            existing_alert = db.query(Alert).filter(
+                Alert.medicine_id == medicine.id,
+                Alert.alert_type == AlertType.CRITICAL_STOCK,
+                Alert.status == AlertStatus.ACTIVE,
+            ).first()
+            if existing_alert is None:
                 new_alert = Alert(
                     medicine_id=medicine.id,
                     alert_type=AlertType.CRITICAL_STOCK,
@@ -68,13 +70,12 @@ def generate_alerts(db: Session):
                 db.add(new_alert)
 
         elif status == "YELLOW":
-            if (
-                existing_alert is None
-                or existing_alert.alert_type != AlertType.LOW_STOCK
-            ):
-                if existing_alert is not None:
-                    existing_alert.status = AlertStatus.RESOLVED
-
+            existing_alert = db.query(Alert).filter(
+                Alert.medicine_id == medicine.id,
+                Alert.alert_type == AlertType.LOW_STOCK,
+                Alert.status == AlertStatus.ACTIVE,
+            ).first()
+            if existing_alert is None:
                 new_alert = Alert(
                     medicine_id=medicine.id,
                     alert_type=AlertType.LOW_STOCK,

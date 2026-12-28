@@ -60,7 +60,10 @@ def create_order(
         # Check inventory
         inventory = (
             db.query(Inventory)
-            .filter(Inventory.medicine_id == item_data.medicine_id)
+            .filter(
+                Inventory.medicine_id == item_data.medicine_id,
+                Inventory.record_source == "operational",
+            )
             .first()
         )
         if not inventory or inventory.current_stock < item_data.quantity:
@@ -242,7 +245,10 @@ def approve_order(
     for item in order.order_items:
         inventory = (
             db.query(Inventory)
-            .filter(Inventory.medicine_id == item.medicine_id)
+            .filter(
+                Inventory.medicine_id == item.medicine_id,
+                Inventory.record_source == "operational",
+            )
             .first()
         )
 
@@ -338,7 +344,10 @@ def cancel_order(
     for order_item in order.order_items:
         inventory = (
             db.query(Inventory)
-            .filter(Inventory.medicine_id == order_item.medicine_id)
+            .filter(
+                Inventory.medicine_id == order_item.medicine_id,
+                Inventory.record_source == "operational",
+            )
             .first()
         )
         if inventory:

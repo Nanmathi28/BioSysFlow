@@ -8,7 +8,7 @@ from app.models.medicine import Medicine
 class AlertService:
     @staticmethod
     def generate_stock_alerts(db: Session):
-        inventories = db.query(Inventory).all()
+        inventories = db.query(Inventory).filter(Inventory.record_source == "operational").all()
         
         for inventory in inventories:
             medicine = db.query(Medicine).filter(Medicine.id == inventory.medicine_id).first()
@@ -54,6 +54,7 @@ class AlertService:
         critical_date = datetime.now() + timedelta(days=30)
         inventories = db.query(Inventory).join(Medicine).filter(
             Inventory.expiry_date != None,
+            Inventory.record_source == "operational",
             Inventory.expiry_date <= critical_date
         ).all()
         

@@ -118,7 +118,10 @@ def complete_restock_request(
 
     inventory = (
         db.query(Inventory)
-        .filter(Inventory.medicine_id == db_request.medicine_id)
+        .filter(
+            Inventory.medicine_id == db_request.medicine_id,
+            Inventory.record_source == "operational",
+        )
         .first()
     )
 

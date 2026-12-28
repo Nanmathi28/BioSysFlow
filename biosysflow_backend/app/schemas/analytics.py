@@ -27,6 +27,7 @@ class LossByCategory(BaseModel):
 class MonthlyTrend(BaseModel):
     month: str
     value: int
+    data_type: str = "historical_observation"
 
 
 class SupplierPerformance(BaseModel):

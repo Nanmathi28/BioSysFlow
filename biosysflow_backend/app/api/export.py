@@ -16,7 +16,7 @@ def export_inventory_csv(db: Session = Depends(get_db)):
     """
     Export inventory data as CSV.
     """
-    inventory_items = db.query(Inventory).all()
+    inventory_items = db.query(Inventory).filter(Inventory.record_source == "operational").all()
     
     output = StringIO()
     writer = csv.writer(output)
@@ -69,7 +69,10 @@ def export_medicines_csv(db: Session = Depends(get_db)):
     
     # Write data
     for medicine in medicines:
-        inventory = db.query(Inventory).filter(Inventory.medicine_id == medicine.id).first()
+        inventory = db.query(Inventory).filter(
+            Inventory.medicine_id == medicine.id,
+            Inventory.record_source == "operational",
+        ).first()
         writer.writerow([
             medicine.id,
             medicine.medicine_name,

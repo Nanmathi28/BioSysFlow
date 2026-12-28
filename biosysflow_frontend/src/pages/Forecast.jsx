@@ -41,7 +41,7 @@ export default function Forecast() {
   // Use forecast API's monthly sales trend data
   const salesData = analytics?.monthly_sales_trend?.map(t => ({
     month: t.month,
-    sales: t.total_sales > 0 ? t.total_sales : null,
+    sales: t.total_units_sold > 0 ? t.total_units_sold : null,
     forecast: null
   })) || [];
 
@@ -72,20 +72,23 @@ export default function Forecast() {
   }
 
   const totalPredictedDemand = forecastMedicines.reduce((sum, m) => sum + m.predicted, 0);
-  const avgConfidence = forecastMedicines.length > 0 
-    ? (forecastMedicines.reduce((sum, m) => sum + m.confidence, 0) / forecastMedicines.length).toFixed(1)
-    : 0;
+  const validatedConfidences = forecastMedicines
+    .map(m => m.confidence)
+    .filter(value => typeof value === 'number' && Number.isFinite(value));
+  const avgConfidence = validatedConfidences.length > 0
+    ? (validatedConfidences.reduce((sum, value) => sum + value, 0) / validatedConfidences.length).toFixed(1)
+    : null;
 
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-gray-800 dark:text-white">Demand Forecasting</h1>
-        <p className="text-sm text-gray-500 mt-0.5">AI-powered predictive analytics · Model accuracy: {forecastData?.model_accuracy || 85}%</p>
+        <p className="text-sm text-gray-500 mt-0.5">Predictions use persisted historical observations. Model accuracy is not currently reported.</p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <KPICard icon={<BarChart3 size={20} />} label="Predicted Demand" value={`${totalPredictedDemand} units`} sub={`${forecastMedicines.length} medicines`} color="blue" delay={0} />
-        <KPICard icon={<Target size={20} />} label="Forecast Confidence" value={`${avgConfidence}%`} sub="Average across medicines" color="green" delay={0.05} />
+        <KPICard icon={<Target size={20} />} label="Forecast Confidence" value={avgConfidence == null ? 'Not evaluated' : `${avgConfidence}%`} sub={avgConfidence == null ? 'No validated metric' : 'Average across medicines'} color="green" delay={0.05} />
         <KPICard icon={<ArrowUp size={20} />} label="Forecast Horizon" value={`${forecastData?.horizon_months || 6} months`} sub="Updated daily" color="amber" delay={0.1} />
         <KPICard icon={<Calendar size={20} />} label="Medicines Tracked" value={forecastMedicines.length} sub="Active forecasts" color="purple" delay={0.15} />
       </div>
@@ -103,12 +106,12 @@ export default function Forecast() {
             </BarChart>
           </ResponsiveContainer>
           <div className="flex gap-4 mt-2 text-xs text-gray-400">
-            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-blue-300 inline-block" />Current Demand</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-blue-300 inline-block" />Historical 30-day baseline</span>
             <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-purple-500 inline-block" />Predicted Demand</span>
           </div>
         </SectionCard>
 
-        <SectionCard title="Sales Value Trend & Forecast">
+        <SectionCard title="Observed Historical Units Sold">
           <ResponsiveContainer width="100%" height={220}>
             <AreaChart data={salesData} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
               <defs>
@@ -119,10 +122,9 @@ export default function Forecast() {
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
               <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false} />
-              <YAxis tickFormatter={v => `₹${v / 1000}K`} tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
-              <Tooltip formatter={v => v ? `₹${(v / 1000).toFixed(0)}K` : '—'} />
-              <Area type="monotone" dataKey="forecast" stroke="#8b5cf6" strokeWidth={2} fill="url(#gArea)" name="Forecast" connectNulls dot={{ r: 3, fill: '#8b5cf6' }} />
-              <Line type="monotone" dataKey="sales" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3, fill: '#3b82f6' }} name="Sales" connectNulls={false} />
+              <YAxis tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
+              <Tooltip formatter={v => v == null ? '—' : `${v.toLocaleString()} units`} />
+              <Line type="monotone" dataKey="sales" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3, fill: '#3b82f6' }} name="Observed units sold" connectNulls={false} />
             </AreaChart>
           </ResponsiveContainer>
         </SectionCard>
@@ -131,7 +133,7 @@ export default function Forecast() {
       <SectionCard title="Medicine-level Demand Predictions">
         {forecastMedicines.length === 0 ? (
           <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-            No forecast data available. Add medicines and inventory to generate forecasts.
+            No forecast data available. Forecasts require operational inventory and mapped historical observations.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -151,10 +153,10 @@ export default function Forecast() {
                 </div>
                 <div className="space-y-1.5 text-xs">
                   <div className="flex justify-between text-gray-500 dark:text-gray-400">
-                    <span>Historical monthly sales</span><span className="font-medium text-gray-700 dark:text-gray-300">{m.current}/mo</span>
+                    <span>Historical 30-day average</span><span className="font-medium text-gray-700 dark:text-gray-300">{m.current} units</span>
                   </div>
                   <div className="flex justify-between text-gray-500 dark:text-gray-400">
-                    <span>Predicted</span><span className="font-semibold text-blue-600 dark:text-blue-400">{m.predicted}/mo</span>
+                    <span>Predicted demand</span><span className="font-semibold text-blue-600 dark:text-blue-400">{m.predicted} units</span>
                   </div>
                   <div className="flex justify-between text-gray-500 dark:text-gray-400">
                     <span>Trend</span>

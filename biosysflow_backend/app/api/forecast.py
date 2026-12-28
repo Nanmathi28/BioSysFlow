@@ -1,376 +1,179 @@
-import os
-import pandas as pd
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
+from collections import Counter, defaultdict
 from datetime import datetime
+from typing import Any
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session, joinedload
+
 from app.database.connection import get_db
-from app.models.medicine import Medicine
+from app.models.dataset import MedicineDailyRecord
 from app.models.inventory import Inventory
-from app.schemas.forecast import ForecastResponse, ForecastItem
+from app.models.medicine import Medicine
 from app.ml.predict import predict_demand_for_medicine
+from app.schemas.forecast import ForecastItem, ForecastResponse
 
 router = APIRouter(prefix="/forecast", tags=["Forecast"])
 
-MODEL_ACCURACY = 96.8  # Linear Regression R² = 0.9680
 
-
-# ---------------------------------------------------------------------------
-# Dataset — loaded once at startup, used only for historical ML features.
-# The DB remains the source of truth for which medicines exist.
-# ---------------------------------------------------------------------------
-
-_BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
-
-_DATASET_PATHS = [
-    os.path.join(_BASE_DIR, "data", "processed", "pharmacy_dataset.csv"),
-    os.path.join(_BASE_DIR, "data", "pharmacy_dataset.csv"),
-]
-
-
-def _load_historical_lookup() -> dict:
-    """
-    Load pharmacy_dataset.csv and build a per-Medicine_ID feature snapshot.
-
-    Strategy — produce the most representative single feature row per medicine
-    so that the ML model receives values consistent with its training distribution:
-
-    Numeric fields that vary by time (Month, Is_Festival, Days_To_Expiry):
-        → Most recent row's value (last row in file for that Medicine_ID).
-          This gives the model the latest observed context rather than a
-          blended average that could produce non-sensical values (e.g.
-          Month = 6.4).
-
-    Demand/sales fields (Quantity_Sold, Avg_Last_7_Days_Sales,
-    Avg_Last_30_Days_Sales, Supplier_Lead_Time):
-        → Mean across all historical rows — a stable estimate of typical demand.
-
-    Categorical fields (Supplier_Name, Season, Storage_Requirements,
-    Category, Manufacturer, Medicine_Form):
-        → Mode (most frequent value) — ensures the label encoder sees a
-          value it was trained on.
-
-    Scalar fields (Price):
-        → Mean — representative price for the medicine.
-
-    Returns a dict keyed by Medicine_ID (int).
-    """
-    for path in _DATASET_PATHS:
-        if os.path.exists(path):
-            print(f"[Forecast] Loading dataset: {path}")
-            df = pd.read_csv(path)
-            break
-    else:
-        print("[Forecast] WARNING: pharmacy_dataset.csv not found. "
-              "All medicines will use fallback feature values.")
+def load_historical_lookup(db: Session, medicine_ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Build model features from persisted daily observations, keyed by app medicine PK."""
+    if not medicine_ids:
         return {}
 
-    # Fields whose mean gives the best training-consistent estimate
-    mean_numeric_cols = [
-        "Quantity_Sold",
-        "Avg_Last_7_Days_Sales",
-        "Avg_Last_30_Days_Sales",
-        "Supplier_Lead_Time",
-        "Price",
-    ]
+    records = (
+        db.query(MedicineDailyRecord)
+        .options(
+            joinedload(MedicineDailyRecord.supplier_label),
+            joinedload(MedicineDailyRecord.medicine),
+        )
+        .filter(MedicineDailyRecord.medicine_id.in_(medicine_ids))
+        .order_by(MedicineDailyRecord.medicine_id, MedicineDailyRecord.observed_on)
+        .all()
+    )
+    grouped: dict[int, list[MedicineDailyRecord]] = defaultdict(list)
+    for record in records:
+        grouped[record.medicine_id].append(record)
 
-    # Fields taken from the most-recent row (last in file) for the medicine
-    latest_row_cols = [
-        "Month",
-        "Is_Festival",
-        "Days_To_Expiry",
-        "Season",
-    ]
-
-    # Categorical fields — mode gives the value the model was most trained on
-    mode_cols = [
-        "Supplier_Name",
-        "Storage_Requirements",
-        "Category",
-        "Manufacturer",
-        "Medicine_Form",
-    ]
-
-    lookup = {}
-    for med_id, group in df.groupby("Medicine_ID"):
-        row = {}
-
-        # ── Mean numerics ──────────────────────────────────────────────────
-        for col in mean_numeric_cols:
-            if col in group.columns:
-                row[col] = float(group[col].mean())
-
-        # ── Latest-row time-sensitive values ──────────────────────────────
-        latest = group.iloc[-1]
-        for col in latest_row_cols:
-            if col in group.columns:
-                row[col] = latest[col]
-
-        # ── Categorical mode ───────────────────────────────────────────────
-        for col in mode_cols:
-            if col in group.columns:
-                mode_series = group[col].mode()
-                if not mode_series.empty:
-                    row[col] = mode_series.iloc[0]
-
-        lookup[int(med_id)] = row
-
-    print(f"[Forecast] Historical lookup built: {len(lookup)} Medicine_IDs")
+    lookup: dict[int, dict[str, Any]] = {}
+    for medicine_id, group in grouped.items():
+        latest = group[-1]
+        supplier_mode = Counter(item.supplier_label.supplier_name for item in group).most_common(1)
+        lookup[medicine_id] = {
+            "Quantity_Sold": sum(item.quantity_sold for item in group) / len(group),
+            "Avg_Last_7_Days_Sales": sum(item.avg_last_7_days_sales for item in group) / len(group),
+            "Avg_Last_30_Days_Sales": sum(item.avg_last_30_days_sales for item in group) / len(group),
+            "Supplier_Lead_Time": sum(item.supplier_lead_time for item in group) / len(group),
+            "Supplier_Name": supplier_mode[0][0] if supplier_mode else None,
+            "Season": latest.season,
+            "Month": latest.month,
+            "Is_Festival": latest.is_festival,
+            "Days_To_Expiry": latest.days_to_expiry,
+            "Storage_Requirements": group[-1].medicine.storage_requirements,
+            "observed_on": latest.observed_on,
+        }
     return lookup
 
 
-# Pre-computed once — O(1) lookup per medicine during requests
-_HISTORICAL: dict = _load_historical_lookup()
+def build_medicine_features(
+    medicine: Medicine,
+    inventory: Inventory,
+    history: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Build features only when persisted history and required catalogue data exist."""
+    if not history or not medicine.medicine_form or not medicine.category or not medicine.manufacturer:
+        return None
+    if medicine.price is None or history.get("Supplier_Name") is None:
+        return None
 
-
-# ---------------------------------------------------------------------------
-# Season helper (used only for medicines not in the dataset)
-# ---------------------------------------------------------------------------
-
-def _current_season(month: int) -> str:
-    if month in (12, 1, 2):
-        return "Winter"
-    elif month in (3, 4, 5):
-        return "Spring"
-    elif month in (6, 7, 8):
-        return "Summer"
-    return "Monsoon"
-
-
-# ---------------------------------------------------------------------------
-# Shared feature builder
-# Imported by restocking.py — ONE prediction pipeline for the whole app.
-# ---------------------------------------------------------------------------
-
-def build_medicine_features(medicine: Medicine, inventory: Inventory) -> dict:
-    """
-    Build the ML feature vector for a single medicine.
-
-    Feature priority:
-      1. Live DB (always authoritative for stock levels):
-             Current_Stock, Safety_Stock, Reorder_Level
-      2. Historical dataset (representative values the model was trained on):
-             All remaining features for medicines present in the dataset.
-             Category, Manufacturer, Medicine_Form, Price are also taken from
-             the dataset when available so label encoders see familiar values.
-      3. DB fields as fallback for category/manufacturer/form/price when the
-             medicine is not in the dataset (newly added medicines).
-      4. Sensible constants for everything else when no history exists.
-
-    Days_To_Expiry:
-      - Live inventory.expiry_date takes priority (most accurate).
-      - Falls back to dataset value, then 365.
-
-    The dataset never controls which medicines are processed — the DB does that.
-    """
-    now           = datetime.now()
-
-    current_stock = int(inventory.current_stock)
-    safety_stock  = int(inventory.safety_stock)
-    reorder_level = int(inventory.reorder_level)
-
-    # Days to expiry: live DB is most accurate
-    if inventory.expiry_date:
-        # expiry_date may be a date or datetime object
-        expiry_dt = inventory.expiry_date
-        if hasattr(expiry_dt, 'hour'):
-            days_to_expiry = max(1, (expiry_dt - now).days)
-        else:
-            from datetime import date
-            days_to_expiry = max(1, (expiry_dt - now.date()).days)
+    now = datetime.now()
+    if inventory.expiry_date is not None:
+        expiry_date = inventory.expiry_date.date() if isinstance(inventory.expiry_date, datetime) else inventory.expiry_date
+        days_to_expiry = max(0, (expiry_date - now.date()).days)
     else:
-        days_to_expiry = None  # Will be resolved below
-
-    hist = _HISTORICAL.get(int(medicine.id))
-
-    if hist:
-        # ── Path 1: medicine exists in training dataset ────────────────────
-        # Use dataset values for every feature except live stock levels.
-        # This ensures the model receives the same feature distribution
-        # it was trained on, producing medicine-specific predictions.
-
-        quantity_sold     = max(1.0, float(hist.get("Quantity_Sold", reorder_level)))
-        avg_7_days_sales  = max(1.0, float(hist.get("Avg_Last_7_Days_Sales", reorder_level / 4)))
-        avg_30_days_sales = max(1.0, float(hist.get("Avg_Last_30_Days_Sales", reorder_level)))
-        supplier_lead     = float(hist.get("Supplier_Lead_Time", 7))
-        supplier_name     = str(hist.get("Supplier_Name", "Unknown"))
-        season            = str(hist.get("Season", _current_season(int(hist.get("Month", now.month)))))
-        storage           = str(hist.get("Storage_Requirements", "Room Temperature"))
-        is_festival       = int(hist.get("Is_Festival", 0))
-        month             = int(hist.get("Month", now.month))
-
-        # Dataset-trained categorical values take priority so label encoders
-        # see values they were fit on.
-        category      = str(hist.get("Category",      medicine.category      or "General"))
-        manufacturer  = str(hist.get("Manufacturer",  medicine.manufacturer  or "Unknown"))
-        medicine_form = str(hist.get("Medicine_Form", medicine.medicine_form or "Tablet"))
-        price         = float(hist.get("Price",        medicine.price         or 100.0))
-
-        # Days to expiry: live DB first, dataset second
-        if days_to_expiry is None:
-            days_to_expiry = max(1, int(hist.get("Days_To_Expiry", 365)))
-
-    else:
-        # ── Path 2: newly added medicine not in training dataset ───────────
-        # Build features entirely from the DB.  Use reorder_level as the
-        # demand anchor — it reflects the pharmacist's real-world estimate.
-        print(f"[Forecast] No historical data for '{medicine.medicine_name}' "
-              f"(id={medicine.id}). Using DB-derived fallback features.")
-
-        quantity_sold     = max(1.0, float(reorder_level))
-        avg_30_days_sales = max(1.0, float(reorder_level))
-        avg_7_days_sales  = max(1.0, float(reorder_level) / 4.0)
-        supplier_lead     = 7.0
-        supplier_name     = "Unknown"
-        month             = now.month
-        season            = _current_season(month)
-        storage           = "Room Temperature"
-        is_festival       = 0
-
-        # Use DB values for medicine-specific fields
-        category      = medicine.category      or "General"
-        manufacturer  = medicine.manufacturer  or "Unknown"
-        medicine_form = medicine.medicine_form or "Tablet"
-        price         = float(medicine.price)  if medicine.price else 100.0
-
-        if days_to_expiry is None:
-            days_to_expiry = 365
+        days_to_expiry = int(history["Days_To_Expiry"])
 
     return {
-        # ── Medicine identity (dataset-sourced when available) ────────────
-        "Category":               category,
-        "Manufacturer":           manufacturer,
-        "Medicine_Form":          medicine_form,
-        "Price":                  price,
-
-        # ── Live inventory (always from DB) ───────────────────────────────
-        "Current_Stock":          current_stock,
-        "Safety_Stock":           safety_stock,
-        "Reorder_Level":          reorder_level,
-        "Days_To_Expiry":         days_to_expiry,
-
-        # ── Historical demand features (dataset or fallback) ──────────────
-        "Quantity_Sold":          quantity_sold,
-        "Avg_Last_7_Days_Sales":  avg_7_days_sales,
-        "Avg_Last_30_Days_Sales": avg_30_days_sales,
-        "Supplier_Name":          supplier_name,
-        "Supplier_Lead_Time":     supplier_lead,
-        "Season":                 season,
-        "Month":                  month,
-        "Is_Festival":            is_festival,
-        "Storage_Requirements":   storage,
+        "Category": medicine.category,
+        "Manufacturer": medicine.manufacturer,
+        "Medicine_Form": medicine.medicine_form,
+        "Price": float(medicine.price),
+        "Current_Stock": int(inventory.current_stock),
+        "Safety_Stock": int(inventory.safety_stock),
+        "Reorder_Level": int(inventory.reorder_level),
+        "Days_To_Expiry": days_to_expiry,
+        "Quantity_Sold": float(history["Quantity_Sold"]),
+        "Avg_Last_7_Days_Sales": float(history["Avg_Last_7_Days_Sales"]),
+        "Avg_Last_30_Days_Sales": float(history["Avg_Last_30_Days_Sales"]),
+        "Supplier_Name": history["Supplier_Name"],
+        "Supplier_Lead_Time": float(history["Supplier_Lead_Time"]),
+        "Season": history["Season"],
+        "Month": int(history["Month"]),
+        "Is_Festival": int(history["Is_Festival"]),
+        "Storage_Requirements": medicine.storage_requirements,
     }
 
 
-def run_prediction(medicine_data: dict) -> int:
-    """
-    Call the ML model and return a non-negative integer.
-    Falls back to Avg_Last_30_Days_Sales (best demand proxy) if the model raises.
-    """
+def run_prediction(medicine_data: dict[str, Any]) -> int:
+    """Return the model prediction, falling back only to the observed 30-day mean."""
     try:
         result = predict_demand_for_medicine(medicine_data)
         return max(0, int(round(result)))
-    except Exception as e:
-        print(f"[Forecast] ML prediction failed: {e}")
-        # Use 30-day average as the most stable fallback
-        fallback = medicine_data.get("Avg_Last_30_Days_Sales",
-                   medicine_data.get("Quantity_Sold", 1))
-        return max(0, int(round(fallback)))
+    except Exception as exc:
+        print(f"[Forecast] Prediction failed ({type(exc).__name__}); using observed 30-day mean.")
+        return max(0, int(round(medicine_data["Avg_Last_30_Days_Sales"])))
 
-
-# ---------------------------------------------------------------------------
-# Forecast endpoint
-# ---------------------------------------------------------------------------
 
 @router.get("", response_model=ForecastResponse)
 def get_forecast(horizon_months: int = 6, db: Session = Depends(get_db)):
-    """
-    Demand forecast for all medicines using the trained ML model.
-    DB (Medicines + Inventory) is the sole source of truth for which
-    medicines appear. Dataset provides historical feature values only.
-    """
-    medicines = db.query(Medicine).all()
-
-    inventory_map = {
-        inv.medicine_id: inv
-        for inv in db.query(Inventory).all()
-    }
+    medicines = db.query(Medicine).order_by(Medicine.id).all()
+    operational_inventory = (
+        db.query(Inventory)
+        .filter(Inventory.record_source == "operational")
+        .all()
+    )
+    inventory_map = {item.medicine_id: item for item in operational_inventory}
+    history = load_historical_lookup(db, [medicine.id for medicine in medicines])
 
     forecasts = []
-    skipped   = 0
-
     for medicine in medicines:
-        inventory = inventory_map.get(int(medicine.id))
-        if not inventory:
-            skipped += 1
+        inventory = inventory_map.get(medicine.id)
+        if inventory is None:
+            continue
+        features = build_medicine_features(medicine, inventory, history.get(medicine.id))
+        if features is None:
             continue
 
-        features         = build_medicine_features(medicine, inventory)
         predicted_demand = run_prediction(features)
-
-        # ── Trend: compare predicted demand vs historical baseline ─────────
-        # Use Avg_Last_30_Days_Sales as the baseline — it is a stable,
-        # rolling average that reflects true historical demand and is what
-        # the model was trained to predict against.  This produces a natural
-        # mix of Up / Down / Stable trends across medicines.
-        historical_baseline = features["Avg_Last_30_Days_Sales"]
-
-        TREND_THRESHOLD = 0.10  # 10% band → realistic Up/Down/Stable split
-        if historical_baseline == 0:
-            trend             = "stable"
-            growth_percentage = 0.0
+        baseline = features["Avg_Last_30_Days_Sales"]
+        if baseline == 0:
+            trend, growth = "stable", 0.0
         else:
-            diff_ratio = (predicted_demand - historical_baseline) / historical_baseline
-            if diff_ratio > TREND_THRESHOLD:
-                trend             = "up"
-                growth_percentage = round(diff_ratio * 100, 1)
-            elif diff_ratio < -TREND_THRESHOLD:
-                trend             = "down"
-                growth_percentage = round(diff_ratio * 100, 1)
-            else:
-                trend             = "stable"
-                growth_percentage = round(diff_ratio * 100, 1)
+            ratio = (predicted_demand - baseline) / baseline
+            trend = "up" if ratio > 0.10 else "down" if ratio < -0.10 else "stable"
+            growth = round(ratio * 100, 1)
 
-        forecasts.append(
-            ForecastItem(
-                medicine_id=int(medicine.id),
-                medicine_name=medicine.medicine_name,
-                current_stock=features["Current_Stock"],
-                current_demand=int(round(historical_baseline)),
-                predicted_demand=predicted_demand,
-                confidence=MODEL_ACCURACY,
-                trend=trend,
-                growth_percentage=growth_percentage,
-            )
-        )
-
-    forecasts.sort(key=lambda x: x.medicine_id)
-
-    if skipped:
-        print(f"[Forecast] Skipped {skipped} medicines — no inventory record.")
+        forecasts.append(ForecastItem(
+            medicine_id=medicine.id,
+            medicine_name=medicine.medicine_name,
+            current_stock=features["Current_Stock"],
+            current_demand=int(round(baseline)),
+            predicted_demand=predicted_demand,
+            confidence=None,
+            trend=trend,
+            growth_percentage=growth,
+        ))
 
     return ForecastResponse(
         forecasts=forecasts,
-        model_accuracy=MODEL_ACCURACY,
+        model_accuracy=None,
         horizon_months=horizon_months,
     )
 
 
 @router.get("/chart-data")
-def get_chart_data():
-    """Monthly sales trend — Indian pharmacy seasonal pattern."""
-    return {
-        "monthly_sales_trend": [
-            {"month": "Jan", "total_sales": 45000},
-            {"month": "Feb", "total_sales": 42000},
-            {"month": "Mar", "total_sales": 38000},
-            {"month": "Apr", "total_sales": 35000},
-            {"month": "May", "total_sales": 32000},
-            {"month": "Jun", "total_sales": 30000},
-            {"month": "Jul", "total_sales": 28000},
-            {"month": "Aug", "total_sales": 29000},
-            {"month": "Sep", "total_sales": 34000},
-            {"month": "Oct", "total_sales": 38000},
-            {"month": "Nov", "total_sales": 41000},
-            {"month": "Dec", "total_sales": 48000},
-        ]
-    }
+def get_chart_data(db: Session = Depends(get_db)):
+    """Return observed monthly units and explicitly labeled estimated gross value."""
+    rows = (
+        db.query(MedicineDailyRecord, Medicine.price)
+        .join(Medicine, Medicine.id == MedicineDailyRecord.medicine_id)
+        .order_by(MedicineDailyRecord.observed_on)
+        .all()
+    )
+    totals: dict[tuple[int, int], dict[str, float]] = defaultdict(lambda: {"units": 0.0, "gross": 0.0})
+    for record, price in rows:
+        key = (record.observed_on.year, record.observed_on.month)
+        totals[key]["units"] += record.quantity_sold
+        totals[key]["gross"] += record.quantity_sold * float(price or 0)
+
+    month_names = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    monthly = [
+        {
+            "month": f"{month_names[month - 1]} {year}",
+            "total_sales": round(values["gross"], 2),
+            "total_sales_basis": "estimated units sold multiplied by catalogue price",
+            "total_units_sold": int(values["units"]),
+            "data_type": "historical_observation",
+        }
+        for (year, month), values in sorted(totals.items())
+    ]
+    return {"monthly_sales_trend": monthly}

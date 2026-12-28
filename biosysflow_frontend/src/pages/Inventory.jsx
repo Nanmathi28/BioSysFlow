@@ -9,6 +9,7 @@ const statusVariant = { GREEN: 'healthy', YELLOW: 'low', RED: 'critical' };
 
 export default function Inventory() {
   const [inventory, setInventory] = useState([]);
+  const [datasetSnapshots, setDatasetSnapshots] = useState([]);
   const [medicines, setMedicines] = useState([]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
@@ -28,10 +29,15 @@ export default function Inventory() {
 
   useEffect(() => {
     setLoading(true);
-    Promise.all([api.get('/inventory'), api.get('/medicines')])
-      .then(([inventoryData = [], medicinesData = []]) => {
+    Promise.all([
+      api.get('/inventory'),
+      api.get('/medicines'),
+      api.get('/inventory/dataset-snapshots'),
+    ])
+      .then(([inventoryData = [], medicinesData = [], snapshotData = []]) => {
         setInventory(inventoryData);
         setMedicines(medicinesData);
+        setDatasetSnapshots(snapshotData);
       })
       .catch(err => setError(err.message || 'Could not load inventory'))
       .finally(() => setLoading(false));
@@ -51,6 +57,17 @@ export default function Inventory() {
       };
     }),
     [inventory, medicines]
+  );
+  const snapshotItems = useMemo(
+    () => datasetSnapshots.map(item => {
+      const medicine = medicines.find(m => m.id === item.medicine_id);
+      return {
+        ...item,
+        medicine_name: medicine?.medicine_name || `Medicine #${item.medicine_id}`,
+        category: medicine?.category || 'Unknown',
+      };
+    }),
+    [datasetSnapshots, medicines]
   );
 
   const categories = ['All', ...new Set(items.map(m => m.category))];
@@ -314,6 +331,44 @@ export default function Inventory() {
               </div>
             </div>
           </>
+        )}
+      </SectionCard>
+
+      <SectionCard title="Historical / Demo Inventory">
+        <p className="text-sm text-amber-700 dark:text-amber-300 mb-4">
+          CSV-derived stock snapshots. These values are historical and are not current pharmacy stock; they are excluded from operational alerts and restocking.
+        </p>
+        {snapshotItems.length === 0 ? (
+          <div className="py-8 text-center text-sm text-gray-500">No dataset inventory snapshots have been restored.</div>
+        ) : (
+          <div className="overflow-x-auto max-h-[28rem]">
+            <table className="w-full min-w-[680px]">
+              <thead className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700">
+                <tr>
+                  <th className="table-th">Medicine</th>
+                  <th className="table-th">Category</th>
+                  <th className="table-th">Snapshot stock</th>
+                  <th className="table-th">Batch</th>
+                  <th className="table-th">Expiry</th>
+                  <th className="table-th">As of</th>
+                  <th className="table-th">Source</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50 dark:divide-gray-700/40">
+                {snapshotItems.map(item => (
+                  <tr key={item.id}>
+                    <td className="table-td font-semibold">{item.medicine_name}</td>
+                    <td className="table-td text-gray-500">{item.category}</td>
+                    <td className="table-td">{item.current_stock}</td>
+                    <td className="table-td">{item.batch_number || '—'}</td>
+                    <td className="table-td">{item.expiry_date ? new Date(item.expiry_date).toLocaleDateString('en-IN') : '—'}</td>
+                    <td className="table-td">{item.observed_on ? new Date(`${item.observed_on}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Date unavailable'}</td>
+                    <td className="table-td"><Badge variant="low">Dataset snapshot</Badge></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </SectionCard>
 

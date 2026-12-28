@@ -48,7 +48,7 @@ def update_medicine(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Medicine not found"
         )
-    
+
     update_data = medicine.model_dump(exclude_unset=True)
     for field, value in update_data.items():
         setattr(db_medicine, field, value)
@@ -71,6 +71,12 @@ def delete_medicine(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Medicine not found"
+        )
+
+    if db_medicine.source_dataset_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Dataset-backed medicines with historical records cannot be deleted",
         )
 
     # Delete inventory first (if it exists)

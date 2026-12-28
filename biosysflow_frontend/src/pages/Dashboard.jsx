@@ -70,6 +70,7 @@ export default function Dashboard() {
     { icon: <AlertCircle size={20} />, label: 'Critical Medicines', value: summary ? summary.critical_stock_items.toString() : '0', sub: 'Immediate action', trend: '', color: 'red', delay: 0.15 },
     { icon: <Calendar size={20} />, label: 'Near Expiry', value: summary ? summary.near_expiry_items.toString() : '0', sub: 'Within 30 days', trend: '', color: 'amber', delay: 0.2 },
     { icon: <Boxes size={20} />, label: 'Suppliers', value: summary ? summary.total_suppliers.toString() : '0', sub: 'Active suppliers', color: 'purple', delay: 0.25 },
+    { icon: <Boxes size={20} />, label: 'Historical Snapshots', value: summary ? (summary.dataset_snapshot_items || 0).toString() : '0', sub: summary?.dataset_snapshot_as_of ? `As of ${new Date(`${summary.dataset_snapshot_as_of}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Not current stock', color: 'blue', delay: 0.3 },
   ];
 
   const alertColors = { critical: 'red', low: 'amber', expiry: 'amber', forecast: 'blue', restock: 'green' };
@@ -121,7 +122,7 @@ export default function Dashboard() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-7 gap-3">
         {kpis.map((k, i) => (
           <KPICard key={i} icon={k.icon} label={k.label} value={k.value} sub={k.sub} trend={k.trend} color={k.color} delay={k.delay} />
         ))}
@@ -130,7 +131,7 @@ export default function Dashboard() {
       {/* Charts row 1 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Sales + Forecast */}
-        <SectionCard title="Sales Value Trend & Forecast">
+        <SectionCard title="Observed Historical Units Sold">
           <ResponsiveContainer width="100%" height={260}>
             <AreaChart data={salesData} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
               <defs>
@@ -141,10 +142,9 @@ export default function Dashboard() {
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
               <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false} />
-              <YAxis tickFormatter={v => `₹${v / 1000}K`} tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
-              <Tooltip formatter={v => v ? `₹${(v / 1000).toFixed(0)}K` : '—'} />
-              <Area type="monotone" dataKey="forecast" stroke="#8b5cf6" strokeWidth={2} fill="url(#gArea)" name="Forecast" connectNulls dot={{ r: 3, fill: '#8b5cf6' }} />
-              <Line type="monotone" dataKey="sales" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3, fill: '#3b82f6' }} name="Sales" connectNulls={false} />
+              <YAxis tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
+              <Tooltip formatter={v => v == null ? '—' : `${v.toLocaleString()} units`} />
+              <Line type="monotone" dataKey="sales" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3, fill: '#3b82f6' }} name="Observed units sold" connectNulls={false} />
             </AreaChart>
           </ResponsiveContainer>
         </SectionCard>

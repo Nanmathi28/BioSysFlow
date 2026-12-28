@@ -17,19 +17,29 @@ router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 def get_dashboard_summary(db: Session = Depends(get_db)):
     total_medicines = db.query(func.count(Medicine.id)).scalar()
     
-    total_inventory_items = db.query(func.count(Inventory.id)).scalar()
+    operational = Inventory.record_source == "operational"
+    total_inventory_items = db.query(func.count(Inventory.id)).filter(operational).scalar()
+    dataset_snapshot_items = db.query(func.count(Inventory.id)).filter(
+        Inventory.record_source == "dataset_snapshot"
+    ).scalar()
+    dataset_snapshot_as_of = db.query(func.max(Inventory.observed_on)).filter(
+        Inventory.record_source == "dataset_snapshot"
+    ).scalar()
     
     low_stock_items = db.query(func.count(Inventory.id)).filter(
+        operational,
         Inventory.current_stock > Inventory.safety_stock,
         Inventory.current_stock <= Inventory.reorder_level
     ).scalar()
     
     critical_stock_items = db.query(func.count(Inventory.id)).filter(
+        operational,
         Inventory.current_stock <= Inventory.safety_stock
     ).scalar()
     
     critical_date = datetime.now() + timedelta(days=30)
     near_expiry_items = db.query(func.count(Inventory.id)).filter(
+        operational,
         Inventory.expiry_date.isnot(None),
         Inventory.expiry_date <= critical_date
     ).scalar()
@@ -61,5 +71,7 @@ def get_dashboard_summary(db: Session = Depends(get_db)):
         low_stock_items=low_stock_items or 0,
         critical_stock_items=critical_stock_items or 0,
         near_expiry_items=near_expiry_items or 0,
-        total_suppliers=total_suppliers or 0
+        total_suppliers=total_suppliers or 0,
+        dataset_snapshot_items=dataset_snapshot_items or 0,
+        dataset_snapshot_as_of=dataset_snapshot_as_of,
     )

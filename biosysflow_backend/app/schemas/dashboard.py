@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from datetime import date
 
 
 class DashboardSummary(BaseModel):
@@ -8,3 +9,5 @@ class DashboardSummary(BaseModel):
     critical_stock_items: int
     near_expiry_items: int
     total_suppliers: int
+    dataset_snapshot_items: int = 0
+    dataset_snapshot_as_of: date | None = None

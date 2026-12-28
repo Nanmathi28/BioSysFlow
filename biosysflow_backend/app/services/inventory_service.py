@@ -24,4 +24,7 @@ class InventoryService:
     
     @staticmethod
     def get_inventory_by_medicine(medicine_id: int, db: Session) -> Inventory | None:
-        return db.query(Inventory).filter(Inventory.medicine_id == medicine_id).first()
+        return db.query(Inventory).filter(
+            Inventory.medicine_id == medicine_id,
+            Inventory.record_source == "operational",
+        ).first()

@@ -29,7 +29,9 @@ def build_expiry_items(inventories: list[Inventory]) -> list[dict]:
 
 @router.get("", response_model=List[ExpiryItemResponse])
 def get_all_expiry_medicines(db: Session = Depends(get_db)):
-    inventories = db.query(Inventory).join(Inventory.medicine).all()
+    inventories = db.query(Inventory).join(Inventory.medicine).filter(
+        Inventory.record_source == "operational"
+    ).all()
     return build_expiry_items(inventories)
 
 
@@ -38,6 +40,7 @@ def get_critical_expiry_medicines(db: Session = Depends(get_db)):
     critical_date = datetime.now() + timedelta(days=30)
     inventories = db.query(Inventory).join(Inventory.medicine).filter(
         Inventory.expiry_date != None,
+        Inventory.record_source == "operational",
         Inventory.expiry_date <= critical_date
     ).all()
     return build_expiry_items(inventories)
@@ -49,6 +52,7 @@ def get_warning_expiry_medicines(db: Session = Depends(get_db)):
     warning_end = datetime.now() + timedelta(days=90)
     inventories = db.query(Inventory).join(Inventory.medicine).filter(
         Inventory.expiry_date != None,
+        Inventory.record_source == "operational",
         Inventory.expiry_date >= warning_start,
         Inventory.expiry_date <= warning_end
     ).all()
@@ -60,6 +64,7 @@ def get_safe_expiry_medicines(db: Session = Depends(get_db)):
     safe_date = datetime.now() + timedelta(days=90)
     inventories = db.query(Inventory).join(Inventory.medicine).filter(
         Inventory.expiry_date != None,
+        Inventory.record_source == "operational",
         Inventory.expiry_date > safe_date
     ).all()
     return build_expiry_items(inventories)

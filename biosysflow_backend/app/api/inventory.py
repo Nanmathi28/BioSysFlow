@@ -26,6 +26,7 @@ from sqlalchemy import asc
 def get_inventory(db: Session = Depends(get_db)):
     inventory_items = (
         db.query(Inventory)
+        .filter(Inventory.record_source == "operational")
         .order_by(asc(Inventory.id))
         .all()
     )
@@ -38,6 +39,18 @@ def get_inventory(db: Session = Depends(get_db)):
         )
 
     return inventory_items
+
+
+@router.get("/dataset-snapshots", response_model=List[InventoryResponse])
+def get_dataset_inventory_snapshots(db: Session = Depends(get_db)):
+    """Return historical CSV inventory rows without mixing them into live stock."""
+    return (
+        db.query(Inventory)
+        .filter(Inventory.record_source == "dataset_snapshot")
+        .order_by(Inventory.observed_on.desc(), Inventory.id.asc())
+        .all()
+    )
+
 
 @router.get("/{inventory_id}", response_model=InventoryResponse)
 def get_inventory_item(inventory_id: int, db: Session = Depends(get_db)):
@@ -58,6 +71,8 @@ def create_inventory(
     existing_inventory = db.query(Inventory).filter(Inventory.medicine_id == inventory.medicine_id).first()
     
     if existing_inventory:
+        if existing_inventory.record_source != "operational":
+            raise HTTPException(status_code=409, detail="Dataset snapshots are read-only historical records")
         # Update existing inventory record instead of creating duplicate
         stock_status = calculate_stock_status (
             inventory.current_stock,
@@ -109,6 +124,9 @@ def update_inventory(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Inventory item not found"
         )
+
+    if db_inventory.record_source != "operational":
+        raise HTTPException(status_code=409, detail="Dataset snapshots are read-only historical records")
     
     update_data = inventory.model_dump(exclude_unset=True)
 
@@ -139,6 +157,9 @@ def delete_inventory(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Inventory item not found"
         )
+
+    if db_inventory.record_source != "operational":
+        raise HTTPException(status_code=409, detail="Dataset snapshots are read-only historical records")
     
     db.delete(db_inventory)
     db.commit()

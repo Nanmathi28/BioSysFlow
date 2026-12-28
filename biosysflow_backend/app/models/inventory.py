@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer,DateTime, String, ForeignKey
+from sqlalchemy import Column, Integer, Date, DateTime, String, ForeignKey
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.database.connection import Base
@@ -22,6 +22,8 @@ class Inventory(Base):
     stock_status = Column(String, default=StockStatus.GREEN, nullable=False)
     batch_number = Column(String, nullable=True)
     expiry_date = Column(DateTime, nullable=True)
+    record_source = Column(String, nullable=False, default="operational", server_default="operational")
+    observed_on = Column(Date, nullable=True)
     
     updated_at = Column(
         DateTime,

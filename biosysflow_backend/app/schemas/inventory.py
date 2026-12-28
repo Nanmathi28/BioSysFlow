@@ -1,5 +1,5 @@
-from pydantic import BaseModel
-from datetime import datetime
+from pydantic import BaseModel, ConfigDict
+from datetime import date, datetime
 from app.models.inventory import StockStatus
 
 
@@ -13,6 +13,7 @@ class InventoryBase(BaseModel):
 
 
 class ExpiryItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: int
     medicine_id: int
     medicine_name: str
@@ -21,10 +22,6 @@ class ExpiryItemResponse(BaseModel):
     expiry_date: datetime | None = None
     stock_status: StockStatus
     updated_at: datetime
-
-    class Config:
-        from_attributes = True
-
 
 class InventoryCreate(InventoryBase):
     pass
@@ -39,6 +36,7 @@ class InventoryUpdate(BaseModel):
 
 
 class InventoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: int
     medicine_id: int
     current_stock: int
@@ -47,7 +45,6 @@ class InventoryResponse(BaseModel):
     stock_status: StockStatus
     batch_number: str | None = None
     expiry_date: datetime | None = None
+    record_source: str = "operational"
+    observed_on: date | None = None
     updated_at: datetime
-    
-    class Config:
-        from_attributes = True

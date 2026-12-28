@@ -45,7 +45,7 @@ useEffect(() => {
   const supplierPerf = analytics?.supplier_performance || [];
 
   // Calculate KPIs
-  const totalSales = salesData.reduce((sum, s) => sum + (s.sales || 0), 0);
+  const totalUnits = salesData.reduce((sum, s) => sum + (s.sales || 0), 0);
   const totalMedicines = categoryDemand.reduce((sum, c) => sum + c.count, 0);
   const criticalStock = inventoryHealth.find(i => i.name.toLowerCase().includes('critical'))?.value || 0;
 
@@ -86,14 +86,14 @@ useEffect(() => {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <KPICard icon={<BarChart3 size={20} />} label="Total Sales" value={`₹${totalSales.toLocaleString()}`} sub="Year to date" color="blue" delay={0} />
+        <KPICard icon={<BarChart3 size={20} />} label="Observed Units Sold" value={totalUnits.toLocaleString()} sub="Historical dataset total" color="blue" delay={0} />
         <KPICard icon={<Package size={20} />} label="Total Medicines" value={totalMedicines} sub="Registered" color="cyan" delay={0.05} />
         <KPICard icon={<Recycle size={20} />} label="Critical Stock" value={criticalStock} sub="Needs attention" color="amber" delay={0.1} />
         <KPICard icon={<Target size={20} />} label="Active Suppliers" value={supplierPerf.length} sub="Registered" color="purple" delay={0.15} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <SectionCard title="Sales Trend">
+        <SectionCard title="Observed Historical Units Sold">
           {salesData.length === 0 ? (
             <div className="text-center py-12 text-gray-500 dark:text-gray-400">
               No sales data available.
@@ -109,9 +109,9 @@ useEffect(() => {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false} />
-                <YAxis tickFormatter={v => `₹${v / 1000}K`} tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
-                <Tooltip formatter={v => v ? `₹${(v / 1000).toFixed(0)}K` : '—'} />
-                <Area type="monotone" dataKey="sales" stroke="#3b82f6" strokeWidth={2} fill="url(#gSalesRep)" name="Sales" connectNulls />
+                <YAxis tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
+                <Tooltip formatter={v => v == null ? '—' : `${v.toLocaleString()} units`} />
+                <Area type="monotone" dataKey="sales" stroke="#3b82f6" strokeWidth={2} fill="url(#gSalesRep)" name="Observed units sold" connectNulls />
               </AreaChart>
             </ResponsiveContainer>
           )}

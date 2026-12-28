@@ -1,6 +1,7 @@
 import pandas as pd
 import os
 import sys
+import argparse
 from datetime import datetime
 import random
 import logging
@@ -16,13 +17,49 @@ logger = logging.getLogger(__name__)
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from sqlalchemy.orm import Session
-from app.database.connection import engine, SessionLocal
-from app.models.supplier import Supplier
-from app.models.medicine import Medicine
-from app.models.inventory import Inventory
 
 # Paths
 CSV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'pharmacy_dataset.csv')
+
+
+def staging_configuration(environ=None):
+    """Return an explicitly acknowledged staging target without exposing its URL."""
+    from sqlalchemy.engine import make_url
+
+    environ = os.environ if environ is None else environ
+    required = (
+        'BIOSYSFLOW_STAGING_DATABASE_URL',
+        'BIOSYSFLOW_STAGING_HOST',
+        'BIOSYSFLOW_STAGING_DATABASE_NAME',
+        'BIOSYSFLOW_STAGING_TARGET_ACK',
+    )
+    if any(not environ.get(name) for name in required):
+        raise RuntimeError('Staging URL, host, database name, and acknowledgement are required')
+    if environ['BIOSYSFLOW_STAGING_TARGET_ACK'] != 'verified-non-production':
+        raise RuntimeError('Explicit non-production staging acknowledgement is required')
+
+    url = make_url(environ['BIOSYSFLOW_STAGING_DATABASE_URL'])
+    expected_host = environ['BIOSYSFLOW_STAGING_HOST'].rstrip('.').casefold()
+    expected_database = environ['BIOSYSFLOW_STAGING_DATABASE_NAME']
+    if (
+        url.get_backend_name() != 'postgresql'
+        or not url.host
+        or url.host.rstrip('.').casefold() != expected_host
+        or url.database != expected_database
+    ):
+        raise RuntimeError('Configured database URL does not match the expected PostgreSQL staging identity')
+    return environ['BIOSYSFLOW_STAGING_DATABASE_URL'], expected_host, expected_database
+
+
+def verify_staging_target(engine, expected_host, expected_database):
+    """Verify a staging target is on a supported research-schema path."""
+    from recovery_database import research_schema_is_ready, verify_database_identity
+    from sqlalchemy import text
+
+    verify_database_identity(engine, expected_host, expected_database)
+    with engine.connect() as connection:
+        if not research_schema_is_ready(connection):
+            raise RuntimeError('Database has not passed the research-schema migration check')
 
 def generate_supplier_contact_info(supplier_name):
     """Generate realistic contact information for a supplier."""
@@ -50,6 +87,8 @@ def generate_supplier_contact_info(supplier_name):
     }
 
 def seed_suppliers(db: Session, df: pd.DataFrame):
+    from app.models.supplier import Supplier
+
     """Seed suppliers table with unique suppliers from CSV."""
     logger.info("Starting supplier seeding...")
     
@@ -90,6 +129,8 @@ def seed_suppliers(db: Session, df: pd.DataFrame):
     return suppliers_inserted
 
 def seed_medicines(db: Session, df: pd.DataFrame):
+    from app.models.medicine import Medicine
+
     """Seed medicines table with unique medicines from CSV."""
     logger.info("Starting medicine seeding...")
     
@@ -130,6 +171,9 @@ def seed_medicines(db: Session, df: pd.DataFrame):
     return medicines_inserted
 
 def seed_inventory(db: Session, df: pd.DataFrame):
+    from app.models.inventory import Inventory
+    from app.models.medicine import Medicine
+
     """Seed inventory table with inventory records from CSV."""
     logger.info("Starting inventory seeding...")
     
@@ -185,7 +229,9 @@ def seed_inventory(db: Session, df: pd.DataFrame):
             safety_stock=safety_stock,
             stock_status=stock_status,
             batch_number=row['Batch_Number'],
-            expiry_date=expiry_date
+            expiry_date=expiry_date,
+            record_source='dataset_snapshot',
+            observed_on=pd.to_datetime(row['Date']).date(),
         )
         
         db.add(inventory)
@@ -199,6 +245,10 @@ def seed_inventory(db: Session, df: pd.DataFrame):
 
 def main():
     """Main seeding function."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--target', choices=('staging', 'production'), default='staging')
+    parser.add_argument('--allow-production-write', action='store_true')
+    args = parser.parse_args()
     logger.info("=" * 60)
     logger.info("DATABASE SEEDING STARTED")
     logger.info("=" * 60)
@@ -210,6 +260,7 @@ def main():
     
     # Load CSV data
     logger.info(f"Loading data from: {CSV_PATH}")
+    target_engine = None
     try:
         df = pd.read_csv(CSV_PATH)
         logger.info(f"Loaded {len(df)} rows from CSV")
@@ -217,8 +268,27 @@ def main():
         logger.error(f"Error loading CSV: {e}")
         return
     
-    # Create database session
-    db = SessionLocal()
+    # Verify the explicitly configured staging target before loading the
+    # application database module or opening a session. Never use DATABASE_URL
+    # as a fallback.
+    try:
+        from recovery_database import create_engine_with_process_dns, database_target_configuration
+
+        target_url, expected_host, expected_database = database_target_configuration(
+            args.target, args.allow_production_write
+        )
+        target_engine = create_engine_with_process_dns(target_url)
+        verify_staging_target(target_engine, expected_host, expected_database)
+    except Exception as e:
+        if target_engine is not None:
+            target_engine.dispose()
+        logger.error("Database target verification failed (%s); no seed writes were made.", type(e).__name__)
+        return 1
+
+    os.environ['DATABASE_URL'] = target_url
+    from sqlalchemy.orm import sessionmaker
+
+    db = sessionmaker(bind=target_engine, expire_on_commit=False)()
     
     try:
         # Seed in order: suppliers -> medicines -> inventory
@@ -240,6 +310,8 @@ def main():
         raise
     finally:
         db.close()
+        target_engine.dispose()
+    return 0
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

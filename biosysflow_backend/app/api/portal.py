@@ -24,7 +24,10 @@ def get_portal_data(db: Session = Depends(get_db), current_user: User = Depends(
     available_medicines = []
     
     for medicine in medicines:
-        inventory = db.query(Inventory).filter(Inventory.medicine_id == medicine.id).first()
+        inventory = db.query(Inventory).filter(
+            Inventory.medicine_id == medicine.id,
+            Inventory.record_source == "operational",
+        ).first()
         
         if inventory:
             current_stock = inventory.current_stock

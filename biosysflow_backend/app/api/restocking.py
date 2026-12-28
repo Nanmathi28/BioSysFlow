@@ -9,7 +9,7 @@ from app.models.restock_request import RestockRequest
 # Re-use the EXACT same feature builder and prediction runner as Forecast.
 # This guarantees that Forecast and Restocking always produce identical
 # predictions for the same medicine — there is only one prediction pipeline.
-from app.api.forecast import build_medicine_features, run_prediction
+from app.api.forecast import build_medicine_features, load_historical_lookup, run_prediction
 
 router = APIRouter(prefix="/restocking", tags=["Restocking"])
 
@@ -55,7 +55,7 @@ def get_restocking_recommendations(db: Session = Depends(get_db)):
 
     inventory_map = {
         inv.medicine_id: inv
-        for inv in db.query(Inventory).all()
+        for inv in db.query(Inventory).filter(Inventory.record_source == "operational").all()
     }
 
     all_suppliers = db.query(Supplier).all()
@@ -77,6 +77,7 @@ def get_restocking_recommendations(db: Session = Depends(get_db)):
         r.medicine_id: r
         for r in requests
     }
+    history = load_historical_lookup(db, [medicine.id for medicine in medicines])
 
     recommendations = []
     total_cost = 0.0
@@ -96,7 +97,9 @@ def get_restocking_recommendations(db: Session = Depends(get_db)):
         existing_request = request_map.get(medicine.id)
 
         # ML prediction
-        features = build_medicine_features(medicine, inventory)
+        features = build_medicine_features(medicine, inventory, history.get(medicine.id))
+        if features is None:
+            continue
         predicted_demand = run_prediction(features)
 
         # Recommended quantity
