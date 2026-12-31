@@ -12,9 +12,11 @@ class ForecastItem(BaseModel):
     confidence: float | None
     trend: str                   # "up" | "down" | "stable"
     growth_percentage: float
+    prediction_method: str = "model"
+    inventory_source: str = "operational"
 class ForecastResponse(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
     forecasts: List[ForecastItem]
     model_accuracy: float | None
-    horizon_months: int
+    horizon_months: int | None

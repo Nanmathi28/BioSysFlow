@@ -52,6 +52,8 @@ export default function Forecast() {
     predicted: f.predicted_demand,
     confidence: f.confidence,
     trend: f.trend,
+    predictionMethod: f.prediction_method,
+    inventorySource: f.inventory_source,
     growth: f.growth_percentage > 0 ? `+${f.growth_percentage}%` : `${f.growth_percentage}%`
   })) || [];
 
@@ -83,13 +85,13 @@ export default function Forecast() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-gray-800 dark:text-white">Demand Forecasting</h1>
-        <p className="text-sm text-gray-500 mt-0.5">Predictions use persisted historical observations. Model accuracy is not currently reported.</p>
+        <p className="text-sm text-gray-500 mt-0.5">Model inference runs on request using persisted observations. The model target period and validated accuracy are not reported.</p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <KPICard icon={<BarChart3 size={20} />} label="Predicted Demand" value={`${totalPredictedDemand} units`} sub={`${forecastMedicines.length} medicines`} color="blue" delay={0} />
         <KPICard icon={<Target size={20} />} label="Forecast Confidence" value={avgConfidence == null ? 'Not evaluated' : `${avgConfidence}%`} sub={avgConfidence == null ? 'No validated metric' : 'Average across medicines'} color="green" delay={0.05} />
-        <KPICard icon={<ArrowUp size={20} />} label="Forecast Horizon" value={`${forecastData?.horizon_months || 6} months`} sub="Updated daily" color="amber" delay={0.1} />
+        <KPICard icon={<ArrowUp size={20} />} label="Generation" value="On request" sub="No scheduled forecast job" color="amber" delay={0.1} />
         <KPICard icon={<Calendar size={20} />} label="Medicines Tracked" value={forecastMedicines.length} sub="Active forecasts" color="purple" delay={0.15} />
       </div>
 
@@ -147,6 +149,7 @@ export default function Forecast() {
               >
                 <div className="flex items-start justify-between mb-3">
                   <p className="text-sm font-semibold text-gray-800 dark:text-gray-100 leading-tight pr-2">{m.name}</p>
+                  {m.inventorySource === 'demo_operational' && <Badge variant="low">DEMO STOCK</Badge>}
                   <span className={`text-xs font-bold px-2 py-0.5 rounded-lg ${m.trend === 'up' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : m.trend === 'down' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400'}`}>
                     {m.growth}
                   </span>
@@ -158,6 +161,9 @@ export default function Forecast() {
                   <div className="flex justify-between text-gray-500 dark:text-gray-400">
                     <span>Predicted demand</span><span className="font-semibold text-blue-600 dark:text-blue-400">{m.predicted} units</span>
                   </div>
+                  {m.predictionMethod === 'observed_30_day_mean' && (
+                    <p className="text-amber-700 dark:text-amber-300">Model unavailable; showing observed 30-day baseline.</p>
+                  )}
                   <div className="flex justify-between text-gray-500 dark:text-gray-400">
                     <span>Trend</span>
                     <span className={`flex items-center gap-1 font-medium ${m.trend === 'up' ? 'text-green-600' : m.trend === 'down' ? 'text-red-500' : 'text-gray-500'}`}>

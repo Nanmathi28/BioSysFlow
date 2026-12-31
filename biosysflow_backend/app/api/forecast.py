@@ -1,5 +1,6 @@
 from collections import Counter, defaultdict
 from datetime import datetime
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends
@@ -7,12 +8,13 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.database.connection import get_db
 from app.models.dataset import MedicineDailyRecord
-from app.models.inventory import Inventory
+from app.models.inventory import Inventory, OPERATIONAL_RECORD_SOURCES
 from app.models.medicine import Medicine
 from app.ml.predict import predict_demand_for_medicine
 from app.schemas.forecast import ForecastItem, ForecastResponse
 
 router = APIRouter(prefix="/forecast", tags=["Forecast"])
+logger = logging.getLogger(__name__)
 
 
 def load_historical_lookup(db: Session, medicine_ids: list[int]) -> dict[int, dict[str, Any]]:
@@ -93,25 +95,36 @@ def build_medicine_features(
     }
 
 
-def run_prediction(medicine_data: dict[str, Any]) -> int:
-    """Return the model prediction, falling back only to the observed 30-day mean."""
+def run_prediction_with_method(medicine_data: dict[str, Any]) -> tuple[int, str]:
+    """Return a model result, or an explicitly identified observed baseline."""
     try:
         result = predict_demand_for_medicine(medicine_data)
-        return max(0, int(round(result)))
+        return max(0, int(round(float(result)))), "model"
     except Exception as exc:
-        print(f"[Forecast] Prediction failed ({type(exc).__name__}); using observed 30-day mean.")
-        return max(0, int(round(medicine_data["Avg_Last_30_Days_Sales"])))
+        logger.exception("Demand model prediction failed; using observed 30-day mean (%s).", type(exc).__name__)
+        baseline = max(0, int(round(float(medicine_data["Avg_Last_30_Days_Sales"]))))
+        return baseline, "observed_30_day_mean"
+
+
+def run_prediction(medicine_data: dict[str, Any]) -> int:
+    """Compatibility helper for consumers that only need the numeric value."""
+    return run_prediction_with_method(medicine_data)[0]
 
 
 @router.get("", response_model=ForecastResponse)
-def get_forecast(horizon_months: int = 6, db: Session = Depends(get_db)):
+def get_forecast(horizon_months: int | None = None, db: Session = Depends(get_db)):
+    """Generate inference on request; the saved model has no declared month horizon."""
     medicines = db.query(Medicine).order_by(Medicine.id).all()
     operational_inventory = (
         db.query(Inventory)
-        .filter(Inventory.record_source == "operational")
+        .filter(Inventory.record_source.in_(OPERATIONAL_RECORD_SOURCES))
+        .order_by(Inventory.medicine_id.asc(), Inventory.record_source.asc(), Inventory.id.asc())
         .all()
     )
-    inventory_map = {item.medicine_id: item for item in operational_inventory}
+    inventory_map = {}
+    for item in operational_inventory:
+        if item.medicine_id not in inventory_map or item.record_source == "operational":
+            inventory_map[item.medicine_id] = item
     history = load_historical_lookup(db, [medicine.id for medicine in medicines])
 
     forecasts = []
@@ -123,7 +136,7 @@ def get_forecast(horizon_months: int = 6, db: Session = Depends(get_db)):
         if features is None:
             continue
 
-        predicted_demand = run_prediction(features)
+        predicted_demand, prediction_method = run_prediction_with_method(features)
         baseline = features["Avg_Last_30_Days_Sales"]
         if baseline == 0:
             trend, growth = "stable", 0.0
@@ -141,12 +154,16 @@ def get_forecast(horizon_months: int = 6, db: Session = Depends(get_db)):
             confidence=None,
             trend=trend,
             growth_percentage=growth,
+            prediction_method=prediction_method,
+            inventory_source=inventory.record_source,
         ))
 
     return ForecastResponse(
         forecasts=forecasts,
         model_accuracy=None,
-        horizon_months=horizon_months,
+        # Keep accepting the legacy query parameter, but do not imply it changes
+        # the trained Future_Demand target or makes it a monthly forecast.
+        horizon_months=None,
     )
 
 

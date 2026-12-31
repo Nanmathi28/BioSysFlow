@@ -256,7 +256,12 @@ export default function Inventory() {
         ) : filtered.length === 0 ? (
           <div className="text-center py-12 text-gray-500 dark:text-gray-400">
             <p className="text-lg font-medium">No Inventory Records</p>
-            <p className="text-sm mt-1">Add inventory records for your medicines</p>
+            <p className="text-sm mt-1">Add operational stock or initialize clearly labelled demonstration stock.</p>
+            {datasetSnapshots.length > 0 && (
+              <p className="text-xs mt-2 text-amber-700 dark:text-amber-300">
+                {datasetSnapshots.length} historical snapshots are shown separately below and are not current stock.
+              </p>
+            )}
           </div>
         ) : (
           <>
@@ -272,6 +277,7 @@ export default function Inventory() {
                     <th className="table-th">Safety</th>
                     <th className="table-th">Expiry</th>
                     <th className="table-th">Status</th>
+                    <th className="table-th">Source</th>
                     <th className="table-th">Updated</th>
                     <th className="table-th">Actions</th>
                   </tr>
@@ -299,16 +305,21 @@ export default function Inventory() {
                       <td className="table-td text-gray-500">{m.safety_stock}</td>
                       <td className="table-td text-gray-500">{m.expiry}</td>
                       <td className="table-td"><Badge variant={statusVariant[m.stock_status]}>{statusLabel[m.stock_status]}</Badge></td>
+                      <td className="table-td">{m.record_source === 'demo_operational' ? <Badge variant="low">DEMO</Badge> : <Badge variant="healthy">Operational</Badge>}</td>
                       <td className="table-td text-gray-500">{m.updated_at ? new Date(m.updated_at).toLocaleDateString() : '—'}</td>
                       <td className="table-td">
-                        <div className="flex gap-1.5">
-                          <button onClick={() => openEditModal(m)} className="p-1.5 rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
-                            <Edit2 size={13} />
-                          </button>
-                          <button onClick={() => handleDeleteInventory(m.id)} className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
+                        {m.record_source === 'demo_operational' ? (
+                          <span className="text-xs text-gray-400">Read only</span>
+                        ) : (
+                          <div className="flex gap-1.5">
+                            <button onClick={() => openEditModal(m)} className="p-1.5 rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                              <Edit2 size={13} />
+                            </button>
+                            <button onClick={() => handleDeleteInventory(m.id)} className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </motion.tr>
                   ))}

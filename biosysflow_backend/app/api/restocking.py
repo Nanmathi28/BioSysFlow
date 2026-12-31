@@ -2,14 +2,14 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.database.connection import get_db
 from app.models.medicine import Medicine
-from app.models.inventory import Inventory
+from app.models.inventory import Inventory, OPERATIONAL_RECORD_SOURCES
 from app.models.supplier import Supplier
 from app.schemas.restocking import RestockResponse, RestockItem
 from app.models.restock_request import RestockRequest
 # Re-use the EXACT same feature builder and prediction runner as Forecast.
 # This guarantees that Forecast and Restocking always produce identical
 # predictions for the same medicine — there is only one prediction pipeline.
-from app.api.forecast import build_medicine_features, load_historical_lookup, run_prediction
+from app.api.forecast import build_medicine_features, load_historical_lookup, run_prediction_with_method
 
 router = APIRouter(prefix="/restocking", tags=["Restocking"])
 
@@ -53,10 +53,16 @@ def get_restocking_recommendations(db: Session = Depends(get_db)):
 
     medicines = db.query(Medicine).all()
 
-    inventory_map = {
-        inv.medicine_id: inv
-        for inv in db.query(Inventory).filter(Inventory.record_source == "operational").all()
-    }
+    inventory_map = {}
+    inventory_rows = (
+        db.query(Inventory)
+        .filter(Inventory.record_source.in_(OPERATIONAL_RECORD_SOURCES))
+        .order_by(Inventory.medicine_id.asc(), Inventory.record_source.asc(), Inventory.id.asc())
+        .all()
+    )
+    for inv in inventory_rows:
+        if inv.medicine_id not in inventory_map or inv.record_source == "operational":
+            inventory_map[inv.medicine_id] = inv
 
     all_suppliers = db.query(Supplier).all()
 
@@ -83,6 +89,8 @@ def get_restocking_recommendations(db: Session = Depends(get_db)):
     total_cost = 0.0
     critical_count = 0
     high_priority_count = 0
+    evaluated_medicines = 0
+    skipped_incomplete_data = 0
 
     for medicine in medicines:
 
@@ -99,8 +107,10 @@ def get_restocking_recommendations(db: Session = Depends(get_db)):
         # ML prediction
         features = build_medicine_features(medicine, inventory, history.get(medicine.id))
         if features is None:
+            skipped_incomplete_data += 1
             continue
-        predicted_demand = run_prediction(features)
+        evaluated_medicines += 1
+        predicted_demand, prediction_method = run_prediction_with_method(features)
 
         # Recommended quantity
         recommended_qty = max(
@@ -148,6 +158,8 @@ def get_restocking_recommendations(db: Session = Depends(get_db)):
                     if existing_request
                     else "not_ordered"
                 ),
+                prediction_method=prediction_method,
+                inventory_source=inventory.record_source,
             )
         )
 
@@ -169,4 +181,6 @@ def get_restocking_recommendations(db: Session = Depends(get_db)):
         total_estimated_cost=round(total_cost, 2),
         critical_count=critical_count,
         high_priority_count=high_priority_count,
+        evaluated_medicines=evaluated_medicines,
+        skipped_incomplete_data=skipped_incomplete_data,
     )

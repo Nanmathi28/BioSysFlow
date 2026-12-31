@@ -13,6 +13,23 @@ from app.models.user import User
 router = APIRouter(prefix="/restock-requests", tags=["Restock Requests"])
 
 
+def reject_non_operational_restock(db: Session, medicine_id: int) -> None:
+    """Prevent historical or demo-only inventory from driving real requests."""
+    has_non_operational_stock = db.query(Inventory.id).filter(
+        Inventory.medicine_id == medicine_id,
+        Inventory.record_source.in_(("demo_operational", "dataset_snapshot")),
+    ).first()
+    has_operational_stock = db.query(Inventory.id).filter(
+        Inventory.medicine_id == medicine_id,
+        Inventory.record_source == "operational",
+    ).first()
+    if has_non_operational_stock and not has_operational_stock:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Historical or demonstration inventory cannot create or complete real restock requests",
+        )
+
+
 @router.get("", response_model=List[RestockRequestResponse])
 def get_restock_requests(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     requests = db.query(RestockRequest).offset(skip).limit(limit).all()
@@ -31,6 +48,8 @@ def create_restock_request(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Medicine not found"
         )
+
+    reject_non_operational_restock(db, medicine.id)
     
     # Validate supplier if provided
     if request_data.supplier_id:
@@ -62,6 +81,8 @@ def update_restock_request(
         )
     
     update_data = request_update.model_dump(exclude_unset=True)
+    if update_data.get("status") in (RestockStatus.PENDING, RestockStatus.ORDERED, "pending", "ordered"):
+        reject_non_operational_restock(db, db_request.medicine_id)
     for field, value in update_data.items():
         setattr(db_request, field, value)
     
@@ -100,6 +121,8 @@ def accept_restock_request(
             detail="Restock request not found"
         )
 
+    reject_non_operational_restock(db, db_request.medicine_id)
+
     db_request.status = RestockStatus.ORDERED
 
     db.commit()
@@ -115,6 +138,8 @@ def complete_restock_request(
 
     if not db_request:
         raise HTTPException(status_code=404, detail="Restock request not found")
+
+    reject_non_operational_restock(db, db_request.medicine_id)
 
     inventory = (
         db.query(Inventory)

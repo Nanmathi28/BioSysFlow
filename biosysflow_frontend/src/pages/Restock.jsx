@@ -106,7 +106,9 @@ export function Restock() {
       <SectionCard title="AI Reorder Recommendations">
         {restockItems.length === 0 ? (
           <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-            No restocking recommendations at this time. All medicines are adequately stocked.
+            {restockData?.evaluated_medicines > 0
+              ? 'No evaluated medicines currently meet the reorder rules.'
+              : `No recommendations could be evaluated. Check for operational stock and mapped historical observations${restockData?.skipped_incomplete_data ? ` (${restockData.skipped_incomplete_data} medicine records lack required data)` : ''}.`}
           </div>
         ) : (
           <div className="overflow-x-auto -mx-5">
@@ -126,11 +128,16 @@ export function Restock() {
               <tbody className="divide-y divide-gray-50 dark:divide-gray-700/40">
                 {restockItems.map((r, i) => (
                   <motion.tr key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.04 }} className="hover:bg-gray-50/70 dark:hover:bg-gray-700/20">
-                    <td className="table-td font-semibold text-gray-800 dark:text-gray-100">{r.medicine_name}</td>
+                    <td className="table-td font-semibold text-gray-800 dark:text-gray-100">
+                      {r.medicine_name}{r.inventory_source === 'demo_operational' && <span className="block mt-1"><Badge variant="low">DEMO STOCK</Badge></span>}
+                    </td>
                     <td className="table-td">
                       <span className={r.current_stock <= 20 ? 'text-red-600 font-bold' : r.current_stock <= 80 ? 'text-amber-600 font-semibold' : 'text-gray-600 dark:text-gray-400'}>{r.current_stock}</span>
                     </td>
-                    <td className="table-td text-gray-500 dark:text-gray-400">{r.predicted_demand}/mo</td>
+                    <td className="table-td text-gray-500 dark:text-gray-400">
+                      {r.predicted_demand} units
+                      {r.prediction_method === 'observed_30_day_mean' && <span className="block text-xs text-amber-700 dark:text-amber-300">Observed 30-day baseline</span>}
+                    </td>
                     <td className="table-td font-semibold text-blue-600 dark:text-blue-400">{r.recommended_reorder_qty} units</td>
                     <td className="table-td text-gray-500 dark:text-gray-400">{r.supplier_name}</td>
                     <td className="table-td">
@@ -152,10 +159,12 @@ export function Restock() {
                     <td className="table-td">
                       <button
                         onClick={() => handlePlaceOrder(r)}
-                        disabled={r.order_status === "pending" || r.order_status === "ordered"}
+                        disabled={r.inventory_source === 'demo_operational' || r.order_status === "pending" || r.order_status === "ordered"}
                         className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium disabled:opacity-50 disabled:no-underline"
                       >
-                        {r.order_status === "pending" || r.order_status === "ordered"
+                        {r.inventory_source === 'demo_operational'
+                          ? 'Demo only'
+                          : r.order_status === "pending" || r.order_status === "ordered"
                           ? "Already Ordered"
                           : "Place Order"}
                       </button>

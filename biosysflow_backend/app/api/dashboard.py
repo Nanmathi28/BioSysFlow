@@ -4,7 +4,7 @@ from sqlalchemy import func
 from datetime import datetime, timedelta
 from app.database.connection import get_db
 from app.models.medicine import Medicine
-from app.models.inventory import Inventory
+from app.models.inventory import Inventory, OPERATIONAL_RECORD_SOURCES
 from app.models.supplier import Supplier
 from app.schemas.dashboard import DashboardSummary
 from app.models.order import Order
@@ -17,8 +17,11 @@ router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 def get_dashboard_summary(db: Session = Depends(get_db)):
     total_medicines = db.query(func.count(Medicine.id)).scalar()
     
-    operational = Inventory.record_source == "operational"
+    operational = Inventory.record_source.in_(OPERATIONAL_RECORD_SOURCES)
     total_inventory_items = db.query(func.count(Inventory.id)).filter(operational).scalar()
+    demo_inventory_items = db.query(func.count(Inventory.id)).filter(
+        Inventory.record_source == "demo_operational"
+    ).scalar()
     dataset_snapshot_items = db.query(func.count(Inventory.id)).filter(
         Inventory.record_source == "dataset_snapshot"
     ).scalar()
@@ -68,6 +71,7 @@ def get_dashboard_summary(db: Session = Depends(get_db)):
     return DashboardSummary(
         total_medicines=total_medicines or 0,
         total_inventory_items=total_inventory_items or 0,
+        demo_inventory_items=demo_inventory_items or 0,
         low_stock_items=low_stock_items or 0,
         critical_stock_items=critical_stock_items or 0,
         near_expiry_items=near_expiry_items or 0,

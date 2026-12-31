@@ -5,6 +5,11 @@ from app.database.connection import Base
 import enum
 
 
+# Dataset snapshots are historical; demo inventory is separately identifiable
+# and can participate in the demo forecast and restock views.
+OPERATIONAL_RECORD_SOURCES = ("operational", "demo_operational")
+
+
 class StockStatus(str, enum.Enum):
     GREEN = "GREEN"
     YELLOW = "YELLOW"

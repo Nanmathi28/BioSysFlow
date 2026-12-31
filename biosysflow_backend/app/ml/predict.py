@@ -94,7 +94,15 @@ def predict_demand(input_data):
         input_data = pd.DataFrame(input_data)
     
     # Ensure all required features are present
-    required_features = feature_info['feature_columns']
+    required_features = feature_info.get('feature_columns')
+    if not isinstance(required_features, (list, tuple)) or not required_features:
+        raise ValueError("Model feature metadata is missing a non-empty feature_columns list")
+    required_features = list(required_features)
+    if len(required_features) != len(set(required_features)):
+        raise ValueError("Model feature metadata contains duplicate feature names")
+    model_feature_names = getattr(model, "feature_names_in_", None)
+    if model_feature_names is not None and list(model_feature_names) != required_features:
+        raise ValueError("Saved model feature names do not match feature metadata order")
     original_features = [f for f in required_features if f not in ['Stock_to_Safety_Ratio', 'Sales_Velocity']]
     
     # Check for missing features
@@ -112,10 +120,22 @@ def predict_demand(input_data):
     input_data = add_engineered_features(input_data)
     
     # Ensure correct feature order
+    missing_after_engineering = set(required_features) - set(input_data.columns)
+    if missing_after_engineering:
+        raise ValueError(f"Preprocessing did not produce required model features: {sorted(missing_after_engineering)}")
     input_data = input_data[required_features]
+
+    try:
+        finite_input = np.isfinite(input_data.to_numpy(dtype=float)).all()
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Preprocessed model features must be numeric and finite") from exc
+    if not finite_input:
+        raise ValueError("Preprocessed model features contain non-finite values")
     
     # Make predictions
-    predictions = model.predict(input_data)
+    predictions = np.asarray(model.predict(input_data), dtype=float).reshape(-1)
+    if len(predictions) != len(input_data) or not np.isfinite(predictions).all():
+        raise ValueError("Model returned an invalid prediction vector")
     
     # Ensure predictions are non-negative
     predictions = np.maximum(predictions, 0)
