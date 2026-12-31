@@ -49,11 +49,13 @@ export default function Forecast() {
   const forecastMedicines = forecastData?.forecasts?.map(f => ({
     name: f.medicine_name,
     current: f.current_demand,
+    currentStock: f.current_stock,
     predicted: f.predicted_demand,
     confidence: f.confidence,
     trend: f.trend,
     predictionMethod: f.prediction_method,
     inventorySource: f.inventory_source,
+    inventoryAsOf: f.inventory_as_of,
     growth: f.growth_percentage > 0 ? `+${f.growth_percentage}%` : `${f.growth_percentage}%`
   })) || [];
 
@@ -135,7 +137,7 @@ export default function Forecast() {
       <SectionCard title="Medicine-level Demand Predictions">
         {forecastMedicines.length === 0 ? (
           <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-            No forecast data available. Forecasts require operational inventory and mapped historical observations.
+            No forecast data available. Forecasts require mapped historical observations and an operational, demo, or dated dataset stock basis.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -150,13 +152,14 @@ export default function Forecast() {
                 <div className="flex items-start justify-between mb-3">
                   <p className="text-sm font-semibold text-gray-800 dark:text-gray-100 leading-tight pr-2">{m.name}</p>
                   {m.inventorySource === 'demo_operational' && <Badge variant="low">DEMO STOCK</Badge>}
+                  {m.inventorySource === 'dataset_snapshot' && <Badge variant="low">HISTORICAL STOCK</Badge>}
                   <span className={`text-xs font-bold px-2 py-0.5 rounded-lg ${m.trend === 'up' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : m.trend === 'down' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400'}`}>
                     {m.growth}
                   </span>
                 </div>
                 <div className="space-y-1.5 text-xs">
                   <div className="flex justify-between text-gray-500 dark:text-gray-400">
-                    <span>Historical 30-day average</span><span className="font-medium text-gray-700 dark:text-gray-300">{m.current} units</span>
+                    <span>{m.inventorySource === 'dataset_snapshot' ? `Snapshot stock${m.inventoryAsOf ? ` as of ${new Date(`${m.inventoryAsOf}T00:00:00`).toLocaleDateString()}` : ''}` : 'Historical 30-day average'}</span><span className="font-medium text-gray-700 dark:text-gray-300">{m.inventorySource === 'dataset_snapshot' ? m.currentStock : m.current} units</span>
                   </div>
                   <div className="flex justify-between text-gray-500 dark:text-gray-400">
                     <span>Predicted demand</span><span className="font-semibold text-blue-600 dark:text-blue-400">{m.predicted} units</span>

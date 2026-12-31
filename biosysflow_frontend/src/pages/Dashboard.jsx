@@ -4,7 +4,7 @@ import {
   LineChart, Line, AreaChart, Area, BarChart, Bar,
   PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
-import { Package, DollarSign, TrendingUp, Activity, AlertTriangle, Clock, ShoppingCart, Zap, Pill, Boxes, Target, AlertCircle, Calendar, RefreshCw, Brain, Lightbulb } from 'lucide-react';
+import { Package, DollarSign, TrendingUp, Activity, AlertTriangle, Clock, ShoppingCart, Zap, Pill, Boxes, Target, AlertCircle, Calendar, RefreshCw, Brain } from 'lucide-react';
 import { KPICard, SectionCard, Badge } from '../components/ui';
 import { lossCategoryColor } from '../utils/uiHelpers';
 import { api } from '../services/api';
@@ -70,7 +70,7 @@ export default function Dashboard() {
     { icon: <AlertCircle size={20} />, label: 'Critical Medicines', value: summary ? summary.critical_stock_items.toString() : '0', sub: 'Immediate action', trend: '', color: 'red', delay: 0.15 },
     { icon: <Calendar size={20} />, label: 'Near Expiry', value: summary ? summary.near_expiry_items.toString() : '0', sub: 'Within 30 days', trend: '', color: 'amber', delay: 0.2 },
     { icon: <Boxes size={20} />, label: 'Suppliers', value: summary ? summary.total_suppliers.toString() : '0', sub: 'Active suppliers', color: 'purple', delay: 0.25 },
-    { icon: <Boxes size={20} />, label: 'Historical Snapshots', value: summary ? (summary.dataset_snapshot_items || 0).toString() : '0', sub: summary?.dataset_snapshot_as_of ? `As of ${new Date(`${summary.dataset_snapshot_as_of}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Not current stock', color: 'blue', delay: 0.3 },
+    { icon: <Boxes size={20} />, label: 'Historical Snapshots', value: summary ? (summary.dataset_snapshot_items || 0).toString() : '0', sub: summary?.dataset_snapshot_as_of ? `As of ${new Date(`${summary.dataset_snapshot_as_of}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · ${Number(analytics?.dataset_snapshot_summary?.stock_units || 0).toLocaleString()} observed units` : 'Historical data · not current stock', color: 'blue', delay: 0.3 },
   ];
 
   const alertColors = { critical: 'red', low: 'amber', expiry: 'amber', forecast: 'blue', restock: 'green' };
@@ -91,6 +91,37 @@ export default function Dashboard() {
     suggested: r.recommended_reorder_qty,
     priority: r.priority_level === 'critical' ? 'red' : r.priority_level === 'high' ? 'amber' : 'green'
   })) || [];
+  const latestObservedMonth = analytics?.monthly_trends?.at(-1);
+  const snapshotSummary = analytics?.dataset_snapshot_summary;
+  const snapshotBasedRecommendations = (restock?.recommendations || []).filter(item => item.inventory_source === 'dataset_snapshot').length;
+  const insights = [
+    {
+      icon: <TrendingUp size={16} className="text-blue-500" />,
+      text: snapshotBasedRecommendations
+        ? `${snapshotBasedRecommendations} restock recommendations use historical dataset stock. They are planning references and cannot place orders.`
+        : `${restock?.recommendations?.length || 0} medicines currently meet the restock rules using their available stock basis.`,
+      color: 'bg-blue-50 dark:bg-blue-900/20', border: 'border-blue-200 dark:border-blue-700/40'
+    },
+    {
+      icon: <Boxes size={16} className="text-amber-500" />,
+      text: snapshotSummary?.observation_count
+        ? `${snapshotSummary.observation_count} historical inventory observations contain ${Number(snapshotSummary.stock_units || 0).toLocaleString()} recorded units${snapshotSummary.as_of ? ` as of ${new Date(`${snapshotSummary.as_of}T00:00:00`).toLocaleDateString()}` : ''}. These are not verified current stock.`
+        : 'No historical inventory snapshot observations are available.',
+      color: 'bg-amber-50 dark:bg-amber-900/20', border: 'border-amber-200 dark:border-amber-700/40'
+    },
+    {
+      icon: <Activity size={16} className="text-green-500" />,
+      text: latestObservedMonth
+        ? `The latest stored monthly sales observation is ${latestObservedMonth.month}: ${Number(latestObservedMonth.value).toLocaleString()} units.`
+        : 'No historical monthly sales observations are available.',
+      color: 'bg-green-50 dark:bg-green-900/20', border: 'border-green-200 dark:border-green-700/40'
+    },
+    {
+      icon: <Target size={16} className="text-purple-500" />,
+      text: 'Forecasts use the saved model on request. A validated model accuracy score is not currently available.',
+      color: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-700/40'
+    },
+  ];
 
   if (loading) {
     return (
@@ -150,7 +181,7 @@ export default function Dashboard() {
         </SectionCard>
 
         {/* Inventory Health Donut */}
-        <SectionCard title="Inventory Health">
+        <SectionCard title="Operational Inventory Health">
           <ResponsiveContainer width="100%" height={260}>
             <PieChart>
               <Pie data={inventoryHealth} cx="50%" cy="50%" innerRadius={80} outerRadius={120} paddingAngle={2} dataKey="value">
@@ -224,7 +255,7 @@ export default function Dashboard() {
         </SectionCard>
 
         {/* Expiry Risk */}
-        <SectionCard title="Expiry Risk Distribution">
+        <SectionCard title="Operational Expiry Risk Distribution">
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={expiryData} margin={{ top: 0, right: 5, bottom: 0, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
@@ -249,12 +280,7 @@ export default function Dashboard() {
         {/* AI Insights */}
         <SectionCard title={<div className="flex items-center gap-2"><Brain size={18} className="text-blue-500" /> AI Insights</div>} className="lg:col-span-1">
           <div className="space-y-3">
-            {[
-              { icon: <TrendingUp size={16} className="text-blue-500" />, text: 'Flu medicine demand expected to increase by 25% due to monsoon season. Restock Paracetamol, Cetirizine immediately.', color: 'bg-blue-50 dark:bg-blue-900/20', border: 'border-blue-200 dark:border-blue-700/40' },
-              { icon: <AlertTriangle size={16} className="text-amber-500" />, text: '3 medicines will expire within 30 days. Estimated potential loss: ₹18,400. Consider promotional discounts.', color: 'bg-amber-50 dark:bg-amber-900/20', border: 'border-amber-200 dark:border-amber-700/40' },
-              { icon: <Lightbulb size={16} className="text-green-500" />, text: 'Vitamin C demand peaks in Jul–Aug historically. Pre-order 300 units from NutriPharma (lead time: 4 days).', color: 'bg-green-50 dark:bg-green-900/20', border: 'border-green-200 dark:border-green-700/40' },
-              { icon: <Target size={16} className="text-purple-500" />, text: 'Forecast model achieved 94% accuracy for Paracetamol. Confidence improving with new seasonal data.', color: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-700/40' },
-            ].map((ins, i) => (
+            {insights.map((ins, i) => (
               <div key={i} className={`flex gap-2.5 p-3 rounded-xl border ${ins.color} ${ins.border}`}>
                 <span className="flex-shrink-0">{ins.icon}</span>
                 <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">{ins.text}</p>

@@ -221,19 +221,22 @@ class ResearchDatasetImporterTests(unittest.TestCase):
             self.assertEqual(response.stock_status_distribution[0].value, 0)
             self.assertEqual(response.category_distribution, [])
 
-    def test_forecast_endpoint_ignores_dataset_snapshot_inventory(self):
+    def test_forecast_endpoint_uses_dataset_snapshot_with_historical_date(self):
         import app.api.forecast as forecast_api
 
         dataset = read_and_validate(self.write_csv([sample_row()]), strict_reference_counts=False)
         with self.Session() as session:
             import_dataset(dataset, session, create_demo_inventory_snapshots=True)
-            original = forecast_api.run_prediction
-            forecast_api.run_prediction = lambda features: 6
+            original = forecast_api.predict_demand_for_medicine
+            forecast_api.predict_demand_for_medicine = lambda features: 6
             try:
                 response = forecast_api.get_forecast(db=session)
             finally:
-                forecast_api.run_prediction = original
-            self.assertEqual(response.forecasts, [])
+                forecast_api.predict_demand_for_medicine = original
+            self.assertEqual(len(response.forecasts), 1)
+            self.assertEqual(response.forecasts[0].inventory_source, "dataset_snapshot")
+            self.assertEqual(response.forecasts[0].inventory_as_of, date(2025, 1, 1))
+            self.assertEqual(response.forecasts[0].predicted_demand, 6)
             self.assertIsNone(response.model_accuracy)
 
     def test_inventory_and_restocking_do_not_present_snapshot_as_live_stock(self):
@@ -243,12 +246,23 @@ class ResearchDatasetImporterTests(unittest.TestCase):
         dataset = read_and_validate(self.write_csv([sample_row()]), strict_reference_counts=False)
         with self.Session() as session:
             import_dataset(dataset, session, create_demo_inventory_snapshots=True)
+            snapshot = session.query(Inventory).filter(Inventory.record_source == "dataset_snapshot").one()
+            snapshot.current_stock = 8
+            session.commit()
             self.assertEqual(get_inventory(db=session), [])
             historical_rows = get_dataset_inventory_snapshots(db=session)
             self.assertEqual(len(historical_rows), 1)
             self.assertEqual(historical_rows[0].record_source, "dataset_snapshot")
-            recommendations = get_restocking_recommendations(db=session)
-            self.assertEqual(recommendations.recommendations, [])
+            import app.api.forecast as forecast_api
+            original = forecast_api.predict_demand_for_medicine
+            forecast_api.predict_demand_for_medicine = lambda features: 6
+            try:
+                recommendations = get_restocking_recommendations(db=session)
+            finally:
+                forecast_api.predict_demand_for_medicine = original
+            self.assertTrue(recommendations.recommendations)
+            self.assertEqual(recommendations.recommendations[0].inventory_source, "dataset_snapshot")
+            self.assertEqual(recommendations.recommendations[0].inventory_as_of, date(2025, 1, 1))
 
     def test_alert_generation_preserves_existing_alerts(self):
         from app.api.alerts import generate_alerts

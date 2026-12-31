@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from datetime import date
 
 
 class RestockItem(BaseModel):
@@ -13,6 +14,7 @@ class RestockItem(BaseModel):
     order_status: str
     prediction_method: str = "model"
     inventory_source: str = "operational"
+    inventory_as_of: date | None = None
 
 class RestockResponse(BaseModel):
     recommendations: list[RestockItem]

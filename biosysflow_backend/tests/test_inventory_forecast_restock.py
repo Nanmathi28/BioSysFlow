@@ -23,6 +23,8 @@ from app.models.medicine import Medicine
 from app.models.restock_request import RestockRequest
 from app.models.supplier import Supplier
 from app.api.forecast import get_forecast, run_prediction_with_method
+from app.api.analytics import get_analytics
+from app.api.expiry import get_dataset_expiry_snapshots
 from app.api.inventory import create_inventory, get_dataset_inventory_snapshots, get_inventory, update_inventory
 from app.api.restocking import get_restocking_recommendations
 from app.api.restock_requests import (
@@ -216,6 +218,55 @@ class InventoryForecastRestockTests(unittest.TestCase):
             self.assertGreaterEqual(len(restock.recommendations), 1)
             self.assertEqual(restock.recommendations[0].inventory_source, "demo_operational")
             self.assertEqual(restock.recommendations[0].prediction_method, "model")
+
+    def test_dataset_snapshot_drives_labelled_forecast_and_advisory_restock_only(self):
+        import app.api.forecast as forecast_api
+
+        dataset = self._sample_dataset()
+        with self.Session() as session:
+            import_dataset(dataset, session)
+            medicine = session.query(Medicine).one()
+            snapshot = Inventory(
+                medicine_id=medicine.id, current_stock=8, reorder_level=15,
+                safety_stock=10, batch_number="CSV-BATCH",
+                expiry_date=__import__("datetime").datetime(2026, 1, 6),
+                record_source="dataset_snapshot", observed_on=date(2025, 7, 19),
+            )
+            session.add(snapshot)
+            session.commit()
+
+            original = forecast_api.predict_demand_for_medicine
+            forecast_api.predict_demand_for_medicine = lambda features: 8
+            try:
+                forecast = get_forecast(db=session)
+                restock = get_restocking_recommendations(db=session)
+            finally:
+                forecast_api.predict_demand_for_medicine = original
+
+            self.assertEqual(get_inventory(db=session), [])
+            self.assertEqual(len(get_dataset_inventory_snapshots(db=session)), 1)
+            self.assertEqual(forecast.forecasts[0].inventory_source, "dataset_snapshot")
+            self.assertEqual(forecast.forecasts[0].inventory_as_of, date(2025, 7, 19))
+            self.assertEqual(forecast.forecasts[0].predicted_demand, 8)
+            self.assertEqual(restock.evaluated_medicines, 1)
+            self.assertEqual(restock.recommendations[0].inventory_source, "dataset_snapshot")
+            self.assertEqual(restock.recommendations[0].inventory_as_of, date(2025, 7, 19))
+
+            with self.assertRaises(HTTPException) as error:
+                create_restock_request(
+                    RestockRequestCreate(medicine_id=medicine.id, requested_quantity=10),
+                    db=session,
+                )
+            self.assertEqual(error.exception.status_code, 409)
+            self.assertEqual(session.query(RestockRequest).count(), 0)
+            self.assertEqual(snapshot.current_stock, 8)
+
+            expiry_rows = get_dataset_expiry_snapshots(db=session)
+            self.assertEqual(expiry_rows[0]["days_to_expiry_at_observation"], 171)
+            analytics = get_analytics(db=session)
+            self.assertEqual(analytics.dataset_snapshot_summary.observation_count, 1)
+            self.assertEqual(analytics.dataset_snapshot_summary.as_of, "2025-07-19")
+            self.assertEqual(analytics.dataset_snapshot_summary.stock_units, 8)
 
     def test_model_failure_returns_only_labelled_observed_baseline(self):
         import app.api.forecast as forecast_api

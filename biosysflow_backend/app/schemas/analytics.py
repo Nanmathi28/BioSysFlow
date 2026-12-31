@@ -37,6 +37,14 @@ class SupplierPerformance(BaseModel):
     medicines_count: int
 
 
+class DatasetSnapshotSummary(BaseModel):
+    observation_count: int
+    stock_units: int
+    as_of: str | None
+    expiry_within_30_days_at_observation: int
+    expiry_within_90_days_at_observation: int
+
+
 class AnalyticsResponse(BaseModel):
     category_distribution: List[CategoryDistribution]
     stock_status_distribution: List[StockStatusDistribution]
@@ -44,3 +52,4 @@ class AnalyticsResponse(BaseModel):
     loss_by_category: List[LossByCategory]
     monthly_trends: List[MonthlyTrend]
     supplier_performance: List[SupplierPerformance]
+    dataset_snapshot_summary: DatasetSnapshotSummary

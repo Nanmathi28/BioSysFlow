@@ -85,6 +85,7 @@ export default function Inventory() {
 
   const lowCriticalCount = items.filter(m => m.stock_status !== 'GREEN').length;
   const totalUnits = items.reduce((sum, m) => sum + (m.current_stock || 0), 0);
+  const latestSnapshotDate = datasetSnapshots.map(item => item.observed_on).filter(Boolean).sort().at(-1);
 
   const handleAddInventory = async () => {
     // Client-side validation
@@ -208,7 +209,7 @@ export default function Inventory() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-800 dark:text-white">Medicine Inventory</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{loading ? 'Loading inventory…' : `${items.length} inventory records · ${lowCriticalCount} low/critical`}</p>
+          <p className="text-sm text-gray-500 mt-0.5">{loading ? 'Loading inventory…' : `${items.length} live operational records · ${datasetSnapshots.length} historical observations`}</p>
           {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
         </div>
         <div className="flex gap-2">
@@ -218,14 +219,16 @@ export default function Inventory() {
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: 'Total Records', value: items.length, color: 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' },
+          { label: 'Operational Records', value: items.length, color: 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' },
+          { label: 'Historical Observations', value: datasetSnapshots.length, sub: latestSnapshotDate ? `As of ${new Date(`${latestSnapshotDate}T00:00:00`).toLocaleDateString()}` : 'No observation date', color: 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300' },
           { label: 'Healthy', value: items.filter(m => m.stock_status === 'GREEN').length, color: 'bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400' },
           { label: 'Low/Critical', value: lowCriticalCount, color: 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400' },
-          { label: 'Units in Stock', value: totalUnits.toLocaleString('en-IN'), color: 'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400' },
+          { label: 'Operational Units', value: totalUnits.toLocaleString('en-IN'), color: 'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400' },
         ].map((s, i) => (
           <div key={i} className={`rounded-xl px-4 py-3 ${s.color}`}>
             <p className="text-2xl font-bold">{s.value}</p>
             <p className="text-xs font-medium mt-0.5 opacity-80">{s.label}</p>
+            {s.sub && <p className="text-[10px] mt-1 opacity-70">{s.sub}</p>}
           </div>
         ))}
       </div>
@@ -345,9 +348,9 @@ export default function Inventory() {
         )}
       </SectionCard>
 
-      <SectionCard title="Historical / Demo Inventory">
+      <SectionCard title="Historical Dataset Inventory Observations">
         <p className="text-sm text-amber-700 dark:text-amber-300 mb-4">
-          CSV-derived stock snapshots. These values are historical and are not current pharmacy stock; they are excluded from operational alerts and restocking.
+          CSV-derived stock and batch observations with their recorded as-of dates. These values are not verified current pharmacy stock and cannot be edited here.
         </p>
         {snapshotItems.length === 0 ? (
           <div className="py-8 text-center text-sm text-gray-500">No dataset inventory snapshots have been restored.</div>

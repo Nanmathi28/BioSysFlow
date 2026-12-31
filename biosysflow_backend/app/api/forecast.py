@@ -17,6 +17,31 @@ router = APIRouter(prefix="/forecast", tags=["Forecast"])
 logger = logging.getLogger(__name__)
 
 
+def load_inventory_basis(db: Session, medicine_ids: list[int]) -> dict[int, Inventory]:
+    """Prefer verified operational stock, then demo stock, then dated CSV snapshots."""
+    if not medicine_ids:
+        return {}
+    rows = (
+        db.query(Inventory)
+        .filter(
+            Inventory.medicine_id.in_(medicine_ids),
+            Inventory.record_source.in_((*OPERATIONAL_RECORD_SOURCES, "dataset_snapshot")),
+        )
+        .order_by(Inventory.medicine_id, Inventory.id)
+        .all()
+    )
+    rank = {"operational": 0, "demo_operational": 1, "dataset_snapshot": 2}
+    chosen: dict[int, Inventory] = {}
+    for row in rows:
+        existing = chosen.get(row.medicine_id)
+        if existing is None or rank[row.record_source] < rank[existing.record_source]:
+            chosen[row.medicine_id] = row
+        elif (existing.record_source == "dataset_snapshot" and row.record_source == "dataset_snapshot"
+              and (row.observed_on or datetime.min.date()) > (existing.observed_on or datetime.min.date())):
+            chosen[row.medicine_id] = row
+    return chosen
+
+
 def load_historical_lookup(db: Session, medicine_ids: list[int]) -> dict[int, dict[str, Any]]:
     """Build model features from persisted daily observations, keyed by app medicine PK."""
     if not medicine_ids:
@@ -68,7 +93,10 @@ def build_medicine_features(
         return None
 
     now = datetime.now()
-    if inventory.expiry_date is not None:
+    if inventory.record_source == "dataset_snapshot":
+        # Keep model features aligned to the historical observation date.
+        days_to_expiry = int(history["Days_To_Expiry"])
+    elif inventory.expiry_date is not None:
         expiry_date = inventory.expiry_date.date() if isinstance(inventory.expiry_date, datetime) else inventory.expiry_date
         days_to_expiry = max(0, (expiry_date - now.date()).days)
     else:
@@ -115,16 +143,7 @@ def run_prediction(medicine_data: dict[str, Any]) -> int:
 def get_forecast(horizon_months: int | None = None, db: Session = Depends(get_db)):
     """Generate inference on request; the saved model has no declared month horizon."""
     medicines = db.query(Medicine).order_by(Medicine.id).all()
-    operational_inventory = (
-        db.query(Inventory)
-        .filter(Inventory.record_source.in_(OPERATIONAL_RECORD_SOURCES))
-        .order_by(Inventory.medicine_id.asc(), Inventory.record_source.asc(), Inventory.id.asc())
-        .all()
-    )
-    inventory_map = {}
-    for item in operational_inventory:
-        if item.medicine_id not in inventory_map or item.record_source == "operational":
-            inventory_map[item.medicine_id] = item
+    inventory_map = load_inventory_basis(db, [medicine.id for medicine in medicines])
     history = load_historical_lookup(db, [medicine.id for medicine in medicines])
 
     forecasts = []
@@ -156,6 +175,7 @@ def get_forecast(horizon_months: int | None = None, db: Session = Depends(get_db
             growth_percentage=growth,
             prediction_method=prediction_method,
             inventory_source=inventory.record_source,
+            inventory_as_of=inventory.observed_on if inventory.record_source == "dataset_snapshot" else None,
         ))
 
     return ForecastResponse(

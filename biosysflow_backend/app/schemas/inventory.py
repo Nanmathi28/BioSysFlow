@@ -23,6 +23,18 @@ class ExpiryItemResponse(BaseModel):
     stock_status: StockStatus
     updated_at: datetime
 
+
+class DatasetExpiryItemResponse(BaseModel):
+    id: int
+    medicine_id: int
+    medicine_name: str
+    category: str
+    batch_number: str | None = None
+    expiry_date: datetime | None = None
+    observed_on: date | None = None
+    days_to_expiry_at_observation: int | None = None
+    record_source: str = "dataset_snapshot"
+
 class InventoryCreate(InventoryBase):
     pass
 

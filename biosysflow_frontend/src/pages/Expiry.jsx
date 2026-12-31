@@ -10,6 +10,7 @@ export default function Expiry() {
   const [criticalMedicines, setCriticalMedicines] = useState([]);
   const [warningMedicines, setWarningMedicines] = useState([]);
   const [safeMedicines, setSafeMedicines] = useState([]);
+  const [datasetSnapshots, setDatasetSnapshots] = useState([]);
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -19,13 +20,15 @@ export default function Expiry() {
       api.get('/expiry/critical'),
       api.get('/expiry/warning'),
       api.get('/expiry/safe'),
-      api.get('/analytics')
+      api.get('/analytics'),
+      api.get('/expiry/dataset-snapshots')
     ])
-      .then(([criticalData, warningData, safeData, analyticsData]) => {
+      .then(([criticalData, warningData, safeData, analyticsData, snapshotData]) => {
         setCriticalMedicines(criticalData);
         setWarningMedicines(warningData);
         setSafeMedicines(safeData);
         setAnalytics(analyticsData);
+        setDatasetSnapshots(snapshotData);
       })
       .catch(err => setError(err.message || 'Could not load expiry data'))
       .finally(() => setLoading(false));
@@ -64,7 +67,7 @@ export default function Expiry() {
   const criticalCount = criticalMedicines.length;
   const warningCount = warningMedicines.length;
   const expiredCount = allExpiryItems.filter(e => e.daysLeft < 0).length;
-  const potentialLoss = criticalCount * 2000; // Placeholder calculation
+  const potentialLoss = (lossByCategory || []).reduce((sum, entry) => sum + Number(entry.loss || 0), 0);
 
   if (loading) {
     return (
@@ -93,7 +96,7 @@ export default function Expiry() {
         <KPICard icon={<AlertCircle size={20} />} label="Expiring in 30 days" value={criticalCount} sub="High risk" color="red" delay={0} />
         <KPICard icon={<AlertTriangle size={20} />} label="Expiring in 90 days" value={warningCount} sub="Medium risk" color="amber" delay={0.05} />
         <KPICard icon={<Skull size={20} />} label="Expired Medicines" value={expiredCount} sub="Dispose immediately" color="red" delay={0.1} />
-        <KPICard icon={<DollarSign size={20} />} label="Potential Loss" value={`₹${potentialLoss.toLocaleString()}`} sub="Next 90 days" color="amber" delay={0.15} />
+        <KPICard icon={<DollarSign size={20} />} label="Potential Loss" value={`₹${potentialLoss.toLocaleString()}`} sub="Operational stock only" color="amber" delay={0.15} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -219,6 +222,20 @@ export default function Expiry() {
                   </motion.tr>
                 ))}
               </tbody>
+            </table>
+          </div>
+        )}
+      </SectionCard>
+
+      <SectionCard title="Historical Dataset Expiry Observations">
+        <p className="mb-3 text-xs text-amber-700 dark:text-amber-300">Expiry intervals below are measured from each CSV observation date. They are historical records, not current expiry alerts or disposal instructions.</p>
+        {datasetSnapshots.length === 0 ? (
+          <div className="py-8 text-center text-sm text-gray-500">No historical expiry observations available.</div>
+        ) : (
+          <div className="overflow-x-auto max-h-80">
+            <table className="w-full min-w-[600px]">
+              <thead className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700"><tr><th className="table-th">Medicine</th><th className="table-th">Batch</th><th className="table-th">Expiry date</th><th className="table-th">Observed as of</th><th className="table-th">Days to expiry then</th></tr></thead>
+              <tbody className="divide-y divide-gray-50 dark:divide-gray-700/40">{datasetSnapshots.map(item => <tr key={item.id}><td className="table-td font-semibold">{item.medicine_name}</td><td className="table-td">{item.batch_number || '—'}</td><td className="table-td">{item.expiry_date ? new Date(item.expiry_date).toLocaleDateString() : '—'}</td><td className="table-td">{item.observed_on ? new Date(`${item.observed_on}T00:00:00`).toLocaleDateString() : '—'}</td><td className="table-td">{item.days_to_expiry_at_observation ?? '—'}</td></tr>)}</tbody>
             </table>
           </div>
         )}

@@ -1,5 +1,6 @@
 from pydantic import BaseModel, ConfigDict
 from typing import List
+from datetime import date
 
 
 class ForecastItem(BaseModel):
@@ -14,6 +15,7 @@ class ForecastItem(BaseModel):
     growth_percentage: float
     prediction_method: str = "model"
     inventory_source: str = "operational"
+    inventory_as_of: date | None = None
 class ForecastResponse(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 

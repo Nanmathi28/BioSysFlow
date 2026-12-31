@@ -2,14 +2,14 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.database.connection import get_db
 from app.models.medicine import Medicine
-from app.models.inventory import Inventory, OPERATIONAL_RECORD_SOURCES
+from app.models.inventory import Inventory
 from app.models.supplier import Supplier
 from app.schemas.restocking import RestockResponse, RestockItem
 from app.models.restock_request import RestockRequest
 # Re-use the EXACT same feature builder and prediction runner as Forecast.
 # This guarantees that Forecast and Restocking always produce identical
 # predictions for the same medicine — there is only one prediction pipeline.
-from app.api.forecast import build_medicine_features, load_historical_lookup, run_prediction_with_method
+from app.api.forecast import build_medicine_features, load_historical_lookup, load_inventory_basis, run_prediction_with_method
 
 router = APIRouter(prefix="/restocking", tags=["Restocking"])
 
@@ -53,16 +53,7 @@ def get_restocking_recommendations(db: Session = Depends(get_db)):
 
     medicines = db.query(Medicine).all()
 
-    inventory_map = {}
-    inventory_rows = (
-        db.query(Inventory)
-        .filter(Inventory.record_source.in_(OPERATIONAL_RECORD_SOURCES))
-        .order_by(Inventory.medicine_id.asc(), Inventory.record_source.asc(), Inventory.id.asc())
-        .all()
-    )
-    for inv in inventory_rows:
-        if inv.medicine_id not in inventory_map or inv.record_source == "operational":
-            inventory_map[inv.medicine_id] = inv
+    inventory_map = load_inventory_basis(db, [int(medicine.id) for medicine in medicines])
 
     all_suppliers = db.query(Supplier).all()
 
@@ -160,6 +151,7 @@ def get_restocking_recommendations(db: Session = Depends(get_db)):
                 ),
                 prediction_method=prediction_method,
                 inventory_source=inventory.record_source,
+                inventory_as_of=inventory.observed_on if inventory.record_source == "dataset_snapshot" else None,
             )
         )
 

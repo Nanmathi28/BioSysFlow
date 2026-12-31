@@ -114,6 +114,19 @@ def get_analytics(db: Session = Depends(get_db)):
         for supplier in suppliers
     ]
 
+    snapshot_rows = db.query(Inventory).filter(
+        Inventory.record_source == "dataset_snapshot"
+    ).all()
+    latest_snapshot_date = max((row.observed_on for row in snapshot_rows if row.observed_on), default=None)
+    expiry_30 = expiry_90 = 0
+    for row in snapshot_rows:
+        if row.expiry_date is None or row.observed_on is None:
+            continue
+        expiry_day = row.expiry_date.date() if isinstance(row.expiry_date, datetime) else row.expiry_date
+        days_at_observation = (expiry_day - row.observed_on).days
+        expiry_30 += 0 <= days_at_observation <= 30
+        expiry_90 += 0 <= days_at_observation <= 90
+
     return AnalyticsResponse(
         category_distribution=category_distribution,
         stock_status_distribution=stock_status_distribution,
@@ -121,4 +134,11 @@ def get_analytics(db: Session = Depends(get_db)):
         loss_by_category=loss_by_category_data,
         monthly_trends=monthly_trends,
         supplier_performance=supplier_performance,
+        dataset_snapshot_summary={
+            "observation_count": len(snapshot_rows),
+            "stock_units": sum(row.current_stock for row in snapshot_rows),
+            "as_of": latest_snapshot_date.isoformat() if latest_snapshot_date else None,
+            "expiry_within_30_days_at_observation": expiry_30,
+            "expiry_within_90_days_at_observation": expiry_90,
+        },
     )

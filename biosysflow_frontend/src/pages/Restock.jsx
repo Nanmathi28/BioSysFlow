@@ -104,6 +104,11 @@ export function Restock() {
       </div>
 
       <SectionCard title="AI Reorder Recommendations">
+        {restockItems.some(item => item.inventory_source === 'dataset_snapshot') && (
+          <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+            Snapshot-based recommendations are historical planning references. They cannot place orders or create restock requests.
+          </p>
+        )}
         {restockItems.length === 0 ? (
           <div className="text-center py-12 text-gray-500 dark:text-gray-400">
             {restockData?.evaluated_medicines > 0
@@ -116,7 +121,7 @@ export function Restock() {
               <thead className="border-b border-gray-100 dark:border-gray-700">
                 <tr>
                   <th className="table-th">Medicine</th>
-                  <th className="table-th">Current Stock</th>
+                  <th className="table-th">Stock Basis</th>
                   <th className="table-th">Predicted Demand</th>
                   <th className="table-th">Suggested Order</th>
                   <th className="table-th">Supplier</th>
@@ -129,10 +134,11 @@ export function Restock() {
                 {restockItems.map((r, i) => (
                   <motion.tr key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.04 }} className="hover:bg-gray-50/70 dark:hover:bg-gray-700/20">
                     <td className="table-td font-semibold text-gray-800 dark:text-gray-100">
-                      {r.medicine_name}{r.inventory_source === 'demo_operational' && <span className="block mt-1"><Badge variant="low">DEMO STOCK</Badge></span>}
+                      {r.medicine_name}{r.inventory_source === 'demo_operational' && <span className="block mt-1"><Badge variant="low">DEMO STOCK</Badge></span>}{r.inventory_source === 'dataset_snapshot' && <span className="block mt-1"><Badge variant="low">HISTORICAL DATASET STOCK</Badge></span>}
                     </td>
                     <td className="table-td">
                       <span className={r.current_stock <= 20 ? 'text-red-600 font-bold' : r.current_stock <= 80 ? 'text-amber-600 font-semibold' : 'text-gray-600 dark:text-gray-400'}>{r.current_stock}</span>
+                      {r.inventory_source === 'dataset_snapshot' && <span className="block text-xs text-amber-700 dark:text-amber-300">Snapshot as of {r.inventory_as_of ? new Date(`${r.inventory_as_of}T00:00:00`).toLocaleDateString() : 'unknown date'}</span>}
                     </td>
                     <td className="table-td text-gray-500 dark:text-gray-400">
                       {r.predicted_demand} units
@@ -159,10 +165,12 @@ export function Restock() {
                     <td className="table-td">
                       <button
                         onClick={() => handlePlaceOrder(r)}
-                        disabled={r.inventory_source === 'demo_operational' || r.order_status === "pending" || r.order_status === "ordered"}
+                        disabled={r.inventory_source !== 'operational' || r.order_status === "pending" || r.order_status === "ordered"}
                         className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium disabled:opacity-50 disabled:no-underline"
                       >
-                        {r.inventory_source === 'demo_operational'
+                        {r.inventory_source === 'dataset_snapshot'
+                          ? 'Historical only'
+                          : r.inventory_source === 'demo_operational'
                           ? 'Demo only'
                           : r.order_status === "pending" || r.order_status === "ordered"
                           ? "Already Ordered"
